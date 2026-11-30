@@ -141,9 +141,16 @@ function mountMiniPdp(root, { registerSelectionProvider, state }) {
   priceRoot.className = 'mini-pdp__subscription-price';
   const selectorRoot = document.createElement('div');
   selectorRoot.className = 'mini-pdp__subscription';
+  const buttonsRow = root.querySelector('.mini-pdp__buttons');
   const roots = createDeferredRoots({
     roots: [priceRoot, selectorRoot],
-    attach: () => price.after(priceRoot, selectorRoot),
+    attach: () => {
+      if (buttonsRow instanceof HTMLElement) {
+        buttonsRow.before(priceRoot, selectorRoot);
+        return;
+      }
+      price.after(priceRoot, selectorRoot);
+    },
   });
 
   const product = events.lastPayload('pdp/data', { scope: SCOPE })
