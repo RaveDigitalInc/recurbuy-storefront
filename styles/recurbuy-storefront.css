@@ -442,32 +442,45 @@
   white-space: nowrap;
 }
 
-/* "You pay now" badge above the total (Luma-style) */
-.commerce-cart .cart-order-summary__pay-now {
-  margin-top: var(--spacing-small);
-  margin-bottom: calc(-1 * var(--spacing-xsmall));
+/* Luma: "You pay now" chip on its own row, directly above Order Total */
+.cart__order-summary .recurbuy-order-summary-runtime,
+.checkout__order-summary .recurbuy-order-summary-runtime {
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: var(--spacing-small) 0 var(--spacing-xsmall);
+  border-top: 1px solid var(--color-neutral-400);
+  box-sizing: border-box;
 }
 
-.commerce-cart .subscription-pay-now {
-  display: block;
+.cart__order-summary .recurbuy-order-summary-runtime + .cart-order-summary__entry,
+.cart__order-summary .recurbuy-order-summary-runtime + [data-testid="total-content"],
+.checkout__order-summary .recurbuy-order-summary-runtime + .cart-order-summary__entry,
+.checkout__order-summary .recurbuy-order-summary-runtime + [data-testid="total-content"] {
+  margin-top: 0;
+}
+
+.cart__order-summary .cart-order-summary__pay-now,
+.checkout__order-summary .cart-order-summary__pay-now {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  min-height: 1.5rem;
+}
+
+.cart__order-summary .subscription-pay-now,
+.checkout__order-summary .subscription-pay-now {
+  display: inline-block;
   width: fit-content;
-  padding: 2px var(--spacing-xsmall);
+  padding: 0.2rem 0.45rem;
   border-radius: var(--shape-border-radius-1);
   background: var(--color-neutral-300);
-  color: var(--color-neutral-700);
-  font: var(--type-details-caption-2-font);
-  letter-spacing: var(--type-details-caption-2-letter-spacing);
-  text-transform: uppercase;
-}
-
-.commerce-cart .subscription-charged-for {
-  color: var(--color-neutral-700);
-  font: var(--type-body-2-default-font);
-  letter-spacing: var(--type-body-2-default-letter-spacing);
-}
-
-.commerce-cart .subscription-charged-for strong {
   color: var(--color-neutral-800);
+  font: var(--type-details-caption-2-font);
+  letter-spacing: 0.04em;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 
@@ -615,115 +628,116 @@
   color: var(--color-neutral-800);
 }
 
-#mini-pdp-modal .mini-pdp__subscription-price {
-    grid-column: 1 / span 4;
-    margin-top: var(--spacing-xsmall);
-    margin-bottom: var(--spacing-small);
+/* Mini-PDP edit modal: one scroll container; title and close share the same inset. */
+#mini-pdp-modal dialog {
+  overflow: hidden;
+  padding: 0;
+}
+
+#mini-pdp-modal .modal-content {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--spacing-medium);
+}
+
+#mini-pdp-modal .close-button {
+  top: var(--spacing-medium) !important;
+  right: var(--spacing-medium) !important;
+  width: 40px;
+  height: 40px;
+}
+
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__wrapper {
+  margin-top: 0;
+}
+
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__alert {
+  margin-top: 0;
+}
+
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__header {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0 0 var(--spacing-small);
+  padding-right: 48px;
+}
+
+/* Mini-PDP edit modal: subscription block sits above Update/Cancel (after options). */
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__subscription-price {
+    grid-column: 1 / -1;
+    margin: var(--spacing-small) 0 0;
     color: var(--color-neutral-800);
 }
 
-#mini-pdp-modal .mini-pdp__subscription-price:empty,
-#mini-pdp-modal .mini-pdp__subscription-price[hidden] {
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__subscription-price:empty,
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__subscription-price[hidden] {
     display: none;
 }
 
-#mini-pdp-modal .mini-pdp__subscription {
-    grid-column: 1 / span 4;
-    margin-top: var(--spacing-small);
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__subscription {
+    grid-column: 1 / -1;
+    margin: var(--spacing-xsmall) 0 var(--spacing-small);
 }
 
-#mini-pdp-modal .mini-pdp__subscription:empty,
-#mini-pdp-modal .mini-pdp__subscription[hidden],
-#mini-pdp-modal .mini-pdp__subscription .subscription-selector[hidden] {
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__subscription:empty,
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__subscription[hidden],
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__subscription .subscription-selector[hidden] {
     display: none;
 }
 
-#mini-pdp-modal .mini-pdp__subscription-price .subscription-price-box {
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__subscription-price .subscription-price-box {
     margin-top: 0;
 }
 
-#mini-pdp-modal .mini-pdp__quantity-label {
-    font: var(--type-details-caption-1-font);
-    letter-spacing: var(--type-details-caption-1-letter-spacing);
-    color: var(--color-neutral-800);
-}
-
-#mini-pdp-modal .mini-pdp__options .dropin-product-option__label {
-    font: var(--type-body-1-strong-font);
-    letter-spacing: var(--type-body-1-strong-letter-spacing);
-    color: var(--color-neutral-800);
-}
-
-#mini-pdp-modal .mini-pdp__buttons {
-    grid-column: 1 / span 4;
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-small);
-    margin-top: var(--spacing-xsmall);
-}
-
-#mini-pdp-modal .mini-pdp__buttons .dropin-button {
+#mini-pdp-modal .commerce-mini-pdp .mini-pdp__subscription .subscription-selector {
     width: 100%;
+    max-width: 100%;
 }
 
 @media (min-width: 768px) {
-    #mini-pdp-modal .mini-pdp__wrapper {
-        grid-template-columns: repeat(var(--grid-2-columns), minmax(0, 1fr));
-        grid-gap: var(--grid-2-gutters) var(--grid-2-gutters);
-    }
-
-    #mini-pdp-modal .mini-pdp__header {
+    #mini-pdp-modal .commerce-mini-pdp .mini-pdp__header {
         grid-column: 1 / -1;
         grid-row: 1;
     }
 
-    #mini-pdp-modal .mini-pdp__price {
+    #mini-pdp-modal .commerce-mini-pdp .mini-pdp__price {
         grid-column: 1 / -1;
         grid-row: 2;
-        margin-top: calc(var(--spacing-xsmall) * -1);
     }
 
-    #mini-pdp-modal .mini-pdp__subscription-price {
-        grid-column: 1 / -1;
+    #mini-pdp-modal .commerce-mini-pdp .mini-pdp__left-column {
+        grid-column: 1 / span 6;
         grid-row: 3;
-        margin-top: 0;
-        margin-bottom: 0;
     }
 
-    #mini-pdp-modal .mini-pdp__subscription {
+    #mini-pdp-modal .commerce-mini-pdp .mini-pdp__right-column {
+        grid-column: 7 / span 6;
+        grid-row: 3;
+    }
+
+    #mini-pdp-modal .commerce-mini-pdp .mini-pdp__subscription-price:not(:empty):not([hidden]) {
         grid-column: 1 / -1;
         grid-row: 4;
-        margin-top: var(--spacing-xsmall);
+        margin-top: var(--spacing-medium);
+    }
+
+    #mini-pdp-modal .commerce-mini-pdp .mini-pdp__subscription:not(:empty):not([hidden]) {
+        grid-column: 1 / -1;
+        grid-row: 5;
+        margin-top: 0;
         margin-bottom: var(--spacing-small);
     }
 
-    #mini-pdp-modal .mini-pdp__left-column {
-        grid-column: 1 / span 6;
-        grid-row: 5;
-    }
-
-    #mini-pdp-modal .mini-pdp__right-column {
-        grid-column: 7 / span 6;
-        grid-row: 5;
-        display: flex;
-        flex-direction: column;
-        gap: var(--spacing-medium);
-        padding-left: var(--spacing-medium);
-        margin-top: 0;
-    }
-
-    #mini-pdp-modal .mini-pdp__buttons {
+    #mini-pdp-modal .commerce-mini-pdp .mini-pdp__buttons {
         grid-column: 1 / -1;
         grid-row: 6;
         margin-top: var(--spacing-small);
     }
 
-    #mini-pdp-modal .mini-pdp__quantity {
-        grid-template-columns: repeat(var(--grid-2-columns), 1fr);
-    }
-
-    #mini-pdp-modal .mini-pdp__quantity .dropin-quantity-picker {
-        grid-column: 1 / span 4;
+    #mini-pdp-modal .commerce-mini-pdp .mini-pdp__wrapper:not(:has(.mini-pdp__subscription:not(:empty):not([hidden]))) .mini-pdp__buttons {
+        grid-row: 4;
     }
 }
 
@@ -803,6 +817,24 @@
 .recurbuy-checkout-success {
   text-align: center;
   margin-top: calc(var(--spacing-xbig, 2rem) * -0.75);
+}
+
+/* Account order details: left-aligned under the heading, no overlap. */
+.commerce-order-header + .recurbuy-checkout-success {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  margin: var(--spacing-xsmall, 0.25rem) 0 var(--spacing-small, 0.5rem);
+}
+
+.commerce-order-header + .recurbuy-checkout-success .recurbuy-checkout-success__text {
+  font: var(--type-body-2-default-font, inherit);
+  letter-spacing: var(--type-body-2-default-letter-spacing, normal);
+}
+
+.commerce-order-header + .recurbuy-checkout-success .recurbuy-checkout-success__loading {
+  justify-content: flex-start;
 }
 
 .recurbuy-checkout-success__text {
