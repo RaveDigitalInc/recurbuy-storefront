@@ -64,7 +64,13 @@ function readCartLineValue(entry) {
 
 /**
  * @param {Record<string, unknown>|null|undefined} config
- * @returns {{ uid: string, hide: boolean, rootSku: string, title: string }|null}
+ * @returns {{
+ *   uid: string,
+ *   hide: boolean,
+ *   rootSku: string,
+ *   title: string,
+ *   bySku?: Record<string, { uid: string, title: string }>,
+ * }|null}
  */
 export function readCartLineOption(config) {
   const block = config?.cartLineOption;
@@ -73,12 +79,32 @@ export function readCartLineOption(config) {
   }
   const raw = /** @type {Record<string, unknown>} */ (block);
   const uid = asCartLineUid(raw.uid);
-  if (!uid) return null;
+  const bySkuRaw = raw.bySku && typeof raw.bySku === 'object' && !Array.isArray(raw.bySku)
+    ? /** @type {Record<string, unknown>} */ (raw.bySku)
+    : null;
+  /** @type {Record<string, { uid: string, title: string }>} */
+  const bySku = {};
+  if (bySkuRaw) {
+    Object.entries(bySkuRaw).forEach(([sku, entry]) => {
+      const normalizedSku = typeof sku === 'string' ? sku.trim() : '';
+      if (!normalizedSku || !entry || typeof entry !== 'object') return;
+      const entryRecord = /** @type {Record<string, unknown>} */ (entry);
+      const entryUid = asCartLineUid(entryRecord.uid);
+      if (!entryUid) return;
+      bySku[normalizedSku] = {
+        uid: entryUid,
+        title: typeof entryRecord.title === 'string' ? entryRecord.title : '',
+      };
+    });
+  }
+  const hasBySku = Object.keys(bySku).length > 0;
+  if (!uid && !hasBySku) return null;
   return {
     uid,
     hide: raw.hide === true,
     rootSku: typeof raw.rootSku === 'string' ? raw.rootSku : '',
     title: typeof raw.title === 'string' ? raw.title : '',
+    ...(hasBySku ? { bySku } : {}),
   };
 }
 
@@ -170,16 +196,37 @@ export function withoutHiddenCartLineEnteredOptions(enteredOptions) {
  * Build entered_options row for a subscription plan from subscription-config.
  * Returns null when uid or server cartLineValue is missing (EDS must not invent value).
  *
+ * For grouped products, resolves the per-child option uid from `cartLineOption.bySku`
+ * matching `itemSku` so each child simple line receives its own catalog option uid.
+ *
  * @param {Record<string, unknown>|null|undefined} config
  * @param {string|number|null|undefined} subscriptionOptionId
+ * @param {string|null|undefined} [itemSku]
  * @returns {{ uid: string, value: string }|null}
  */
-export function resolveCartLineEnteredOption(config, subscriptionOptionId) {
+export function resolveCartLineEnteredOption(config, subscriptionOptionId, itemSku = null) {
   const cartLine = readCartLineOption(config);
   if (!cartLine) return null;
   const value = cartLineValueFromPlanOptions(config?.planOptions, subscriptionOptionId);
   if (!value) return null;
-  return { uid: cartLine.uid, value };
+
+  let { uid } = cartLine;
+  if (cartLine.bySku) {
+    const wantedSku = typeof itemSku === 'string' ? itemSku.trim().toLowerCase() : '';
+    const matched = wantedSku
+      ? Object.entries(cartLine.bySku).find(
+        ([sku]) => sku.trim().toLowerCase() === wantedSku,
+      )
+      : null;
+    if (matched) {
+      uid = matched[1].uid;
+    } else if (String(config?.productType || '').toLowerCase() === 'grouped') {
+      return null;
+    }
+  }
+
+  if (!uid) return null;
+  return { uid, value };
 }
 
 /** @visibleForTesting */

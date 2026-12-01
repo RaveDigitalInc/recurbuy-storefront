@@ -5,6 +5,7 @@ import {
   isCartLineOptionConfiguration,
   rememberHiddenCartLineUid,
   resetCartLineOptionHideStateForTests,
+  resolveCartLineEnteredOption,
 } from '../src/helpers/cart-line-option-data.js';
 import { createDeferredRoots } from '../src/extend/deferred-roots.js';
 
@@ -93,5 +94,35 @@ describe('createDeferredRoots', () => {
     deferred.setVisible(true);
     deferred.dispose();
     assert.deepEqual(roots.map((root) => root.isConnected), [false, false]);
+  });
+});
+
+describe('resolveCartLineEnteredOption for grouped products', () => {
+  it('resolves per-child option uid from cartLineOption.bySku matching itemSku', () => {
+    const config = {
+      productType: 'grouped',
+      planOptions: {
+        42: { title: 'Monthly', plan_id: 7, cartLineValue: 'Monthly [#42]' },
+      },
+      cartLineOption: {
+        uid: 'uid-child-1',
+        hide: true,
+        rootSku: 'grouped-parent',
+        title: 'Subscription',
+        bySku: {
+          'CHILD-1': { uid: 'uid-child-1', title: 'Subscription' },
+          'CHILD-2': { uid: 'uid-child-2', title: 'Subscription' },
+        },
+      },
+    };
+
+    assert.deepEqual(
+      resolveCartLineEnteredOption(config, 42, 'child-2'),
+      { uid: 'uid-child-2', value: 'Monthly [#42]' },
+    );
+    assert.equal(
+      resolveCartLineEnteredOption(config, 42, 'unknown-child'),
+      null,
+    );
   });
 });

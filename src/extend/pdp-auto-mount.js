@@ -5,6 +5,7 @@
  */
 
 import { events } from '@dropins/tools/event-bus.js';
+import { peekCachedSubscriptionConfig } from '../adapters/subscription-config-cache.js';
 import { createDeferredRoots } from './deferred-roots.js';
 import {
   attachPdpSubscription,
@@ -34,8 +35,9 @@ function normalizeSku(value) {
 }
 
 /**
- * Parent and configured-variant SKUs the PDP may expose. Configurable ATC often
- * sends only the child SKU without parent_sku — matching parent alone then
+ * Parent, configured-variant, and grouped child SKUs the PDP may expose.
+ * Configurable ATC often sends only the child SKU without parent_sku; grouped ATC
+ * sends associated simple child SKUs without parent_sku. Matching parent alone then
  * skips prepare/finalize and never fires setCustomAttributesOnCartItem.
  *
  * @param {Record<string, any>|null|undefined} product
@@ -44,12 +46,38 @@ function normalizeSku(value) {
 function productSkuCandidates(product) {
   if (!product || typeof product !== 'object') return [];
   const configured = product.configuredVariant || product.configured_variant || {};
-  return [
+  /** @type {unknown[]} */
+  const raw = [
     product.sku,
     product.topLevelSku,
     product.parentSku,
     configured.sku,
-  ].map(normalizeSku).filter(Boolean);
+  ];
+
+  // Grouped product children exposed on AccS PDP model.
+  const groupedCollections = [
+    product.items,
+    product.associatedProducts,
+    product.associated_products,
+    product.products,
+    product.children,
+  ];
+  groupedCollections.forEach((collection) => {
+    if (!Array.isArray(collection)) return;
+    collection.forEach((entry) => {
+      if (!entry || typeof entry !== 'object') return;
+      raw.push(entry.sku, entry.product?.sku);
+    });
+  });
+
+  // Server subscription-config also lists grouped childSkus when available.
+  const productId = product.externalParentId || product.externalId || product.id;
+  const cachedConfig = peekCachedSubscriptionConfig(productId);
+  if (Array.isArray(cachedConfig?.childSkus)) {
+    raw.push(...cachedConfig.childSkus);
+  }
+
+  return [...new Set(raw.map(normalizeSku).filter(Boolean))];
 }
 
 /**

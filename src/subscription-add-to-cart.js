@@ -167,15 +167,25 @@ export async function prepareSubscriptionCartItem(input) {
   const cachedConfig = await resolveSubscriptionConfig(productData);
   const subscriptionOptionId = resolveSubscriptionOptionId(selection);
   const cartLineEnteredOption = isSubscriptionSelection(selection)
-    ? resolveCartLineEnteredOption(cachedConfig, subscriptionOptionId)
+    ? resolveCartLineEnteredOption(cachedConfig, subscriptionOptionId, lineValues?.sku)
     : null;
   const cartLineOptionUid = readCartLineOption(cachedConfig)?.uid || null;
+
+  const productType = String(
+    cachedConfig?.productType || productData?.__typename || '',
+  ).trim().toLowerCase();
+  // AccS CartItemInput.parent_sku is only valid for configurable variants.
+  // Injecting parent_sku on grouped children or bundles makes addProductsToCart fail.
+  const allowParentSku = productType !== 'grouped'
+    && productType !== 'bundle'
+    && !productType.includes('grouped')
+    && !productType.includes('bundle');
 
   let cartItem = CartPayloadAdapter.enrich(
     lineValues,
     selection,
     {
-      parentSku: productData?.sku,
+      parentSku: allowParentSku ? productData?.sku : undefined,
       selectedPlan: selection?.selectedPlan,
       planOptions: cachedConfig?.planOptions && typeof cachedConfig.planOptions === 'object'
         ? /** @type {Record<string, unknown>} */ (cachedConfig.planOptions)

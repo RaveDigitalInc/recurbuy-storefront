@@ -233,7 +233,11 @@ export function mountSubscriptionOnPdp({
     ].join('|');
 
     // AccS emits pdp/data + pdp/values (and refine) often with the same key — skip noise.
+    // Bundle selection updates still need a client re-render so dropdown plan prices recalculate.
     if (eligibilityKey === lastEligibilityKey && (viewState === 'ready' || viewState === 'hidden')) {
+      if (viewState === 'ready' && eligibility?.productType === 'bundle') {
+        render();
+      }
       return;
     }
 

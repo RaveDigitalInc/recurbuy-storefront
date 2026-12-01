@@ -25,18 +25,69 @@
  */
 function decodeAccsBundleOptionUid(uid) {
   if (typeof uid !== 'string' || !uid.trim()) return null;
-  try {
-    const decoded = atob(uid.trim());
-    const match = /^bundle\/(\d+)\/(\d+)\/(\d+)$/i.exec(decoded);
+  const trimmed = uid.trim();
+  const parseBundlePath = (raw) => {
+    const match = /^bundle\/(\d+)\/(\d+)(?:\/(\d+(?:\.\d+)?))?$/i.exec(raw);
     if (!match) return null;
+    const parsedQty = match[3] != null ? Number(match[3]) : 1;
     return {
       optionId: Number(match[1]),
       selectionId: Number(match[2]),
-      qty: Number(match[3]) || 1,
+      qty: Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1,
     };
+  };
+
+  const direct = parseBundlePath(trimmed);
+  if (direct) return direct;
+
+  try {
+    const decoded = atob(trimmed);
+    return parseBundlePath(decoded);
   } catch {
     return null;
   }
+}
+
+/**
+ * Resolve numeric bundle option_id from AccS option object or its child item UIDs.
+ *
+ * @param {any} option
+ * @param {any[]} items
+ * @returns {number}
+ */
+function resolveAccsBundleOptionId(option, items = []) {
+  const numericCandidates = [option?.option_id, option?.optionId, option?.id];
+  for (let i = 0; i < numericCandidates.length; i += 1) {
+    const candidate = Number(numericCandidates[i]);
+    if (Number.isFinite(candidate) && candidate > 0) return candidate;
+  }
+
+  if (typeof option?.id === 'string' && option.id.trim()) {
+    try {
+      const decoded = atob(option.id.trim());
+      const match = /^bundle\/(\d+)/i.exec(decoded);
+      if (match) {
+        const parsed = Number(match[1]);
+        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+      }
+    } catch {
+      // ignore non-base64 option id
+    }
+  }
+
+  for (let i = 0; i < items.length; i += 1) {
+    const item = items[i];
+    let uid = '';
+    if (typeof item?.id === 'string') {
+      uid = item.id;
+    } else if (typeof item?.value === 'string') {
+      uid = item.value;
+    }
+    const decoded = decodeAccsBundleOptionUid(uid);
+    if (decoded && decoded.optionId > 0) return decoded.optionId;
+  }
+
+  return 0;
 }
 
 /**
@@ -52,6 +103,39 @@ export function selectionStateFromAccsOptionUids(optionsUIDs) {
     const decoded = decodeAccsBundleOptionUid(uid);
     if (!decoded) return;
     state[decoded.optionId] = decoded.selectionId;
+  });
+  return state;
+}
+
+/**
+ * Rich bundle selection state preserving multiple selections per option
+ * (checkbox / multi-select) and per-selection qty from AccS option UIDs.
+ *
+ * @param {string[]|null|undefined} optionsUIDs
+ * @returns {Record<number, Array<{ selectionId: number, qty: number }>>}
+ */
+export function selectionEntriesFromAccsOptionUids(optionsUIDs) {
+  /** @type {Record<number, Array<{ selectionId: number, qty: number }>>} */
+  const state = {};
+  if (!Array.isArray(optionsUIDs)) return state;
+
+  optionsUIDs.forEach((uid) => {
+    const decoded = decodeAccsBundleOptionUid(uid);
+    if (!decoded) return;
+    if (!state[decoded.optionId]) {
+      state[decoded.optionId] = [];
+    }
+    const existing = state[decoded.optionId].find(
+      (entry) => entry.selectionId === decoded.selectionId,
+    );
+    if (existing) {
+      existing.qty = decoded.qty;
+    } else {
+      state[decoded.optionId].push({
+        selectionId: decoded.selectionId,
+        qty: decoded.qty,
+      });
+    }
   });
   return state;
 }
@@ -95,15 +179,14 @@ export function selectionSkusFromAccsValues(values, product = null, selection = 
   const skus = [];
 
   options.forEach((option) => {
-    const optionId = Number(option?.id);
-    if (!Number.isFinite(optionId) || optionId <= 0) return;
-
     let items = [];
-    if (Array.isArray(option.items)) {
+    if (Array.isArray(option?.items)) {
       items = option.items;
-    } else if (Array.isArray(option.values)) {
+    } else if (Array.isArray(option?.values)) {
       items = option.values;
     }
+    const optionId = resolveAccsBundleOptionId(option, items);
+    if (!Number.isFinite(optionId) || optionId <= 0) return;
 
     items.forEach((item) => {
       let uid = '';
@@ -174,16 +257,16 @@ export function extractAccsBundleOptions(product, useAdvancedPricing = false) {
   if (!Array.isArray(options) || options.length === 0) return [];
 
   return options.flatMap((option) => {
-    const optionId = Number(option?.id);
-    if (!Number.isFinite(optionId) || optionId <= 0) return [];
-
     let items = [];
-    if (Array.isArray(option.items)) {
+    if (Array.isArray(option?.items)) {
       items = option.items;
-    } else if (Array.isArray(option.values)) {
+    } else if (Array.isArray(option?.values)) {
       items = option.values;
     }
     if (!items.length) return [];
+
+    const optionId = resolveAccsBundleOptionId(option, items);
+    if (!Number.isFinite(optionId) || optionId <= 0) return [];
 
     const selections = items.flatMap((item) => {
       let uid = '';
@@ -228,18 +311,29 @@ export function extractAccsBundleOptions(product, useAdvancedPricing = false) {
  * @returns {number|null}
  */
 function readAccsSelectionUnitPrice(item, useAdvancedPricing) {
-  const product = item?.product;
-  if (!product || typeof product !== 'object') return null;
+  const product = item?.product && typeof item.product === 'object' ? item.product : null;
 
   const finalAmount = readMoneyAmount(
-    product.price?.final?.amount
-    ?? product.prices?.final
-    ?? product.price?.final,
+    product?.price?.final?.amount
+    ?? product?.prices?.final
+    ?? product?.price?.final
+    ?? product?.priceRange?.minimum?.final?.amount
+    ?? product?.price_range?.minimum_price?.final_price
+    ?? item?.price?.final?.amount
+    ?? item?.prices?.final
+    ?? item?.price?.final
+    ?? item?.price,
   );
   const regularAmount = readMoneyAmount(
-    product.price?.regular?.amount
-    ?? product.prices?.regular
-    ?? product.price?.regular,
+    product?.price?.regular?.amount
+    ?? product?.prices?.regular
+    ?? product?.price?.regular
+    ?? product?.priceRange?.minimum?.regular?.amount
+    ?? product?.price_range?.minimum_price?.regular_price
+    ?? item?.price?.regular?.amount
+    ?? item?.prices?.regular
+    ?? item?.price?.regular
+    ?? item?.price,
   );
 
   // Without advanced pricing, subscription math uses old/regular.

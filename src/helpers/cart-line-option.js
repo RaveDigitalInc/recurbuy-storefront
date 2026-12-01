@@ -36,9 +36,20 @@ export function rememberCartLineOptionFromConfig(config) {
   const cartLine = readCartLineOption(config);
   if (!cartLine) return;
   if (!cartLine.hide) return;
-  if (isHiddenCartLineOptionUid(cartLine.uid)) return;
-  rememberHiddenCartLineUid(cartLine.uid);
-  applyHiddenCartLineOptionsToPdp();
+  const uidsToHide = [
+    ...(cartLine.uid ? [cartLine.uid] : []),
+    ...(cartLine.bySku ? Object.values(cartLine.bySku).map((entry) => entry.uid) : []),
+  ];
+  let added = false;
+  uidsToHide.forEach((uid) => {
+    if (uid && !isHiddenCartLineOptionUid(uid)) {
+      rememberHiddenCartLineUid(uid);
+      added = true;
+    }
+  });
+  if (added) {
+    applyHiddenCartLineOptionsToPdp();
+  }
 }
 
 /**

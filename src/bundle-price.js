@@ -10,6 +10,7 @@
 
 export {
   extractAccsBundleOptions,
+  selectionEntriesFromAccsOptionUids,
   selectionSkusFromAccsValues,
   selectionStateFromAccsOptionUids,
 } from './bundle-accs-options.js';
@@ -63,22 +64,56 @@ function applyPlanPercent(amount, percent) {
 }
 
 /**
+ * Normalize one option's selection state (single id, { selectionId, qty }, or array)
+ * into concrete `{ selection, qty }` pairs.
+ *
+ * @param {AccsBundleOption} option
+ * @param {unknown} rawSelection
+ * @returns {Array<{ selection: AccsBundleSelection, qty: number }>}
+ */
+function resolveSelectedLines(option, rawSelection) {
+  if (rawSelection == null) return [];
+  const entries = Array.isArray(rawSelection) ? rawSelection : [rawSelection];
+  /** @type {Array<{ selection: AccsBundleSelection, qty: number }>} */
+  const lines = [];
+
+  entries.forEach((entry) => {
+    const selectionId = typeof entry === 'object' && entry !== null
+      ? Number(/** @type {{ selectionId?: unknown }} */ (entry).selectionId)
+      : Number(entry);
+    if (!Number.isFinite(selectionId) || selectionId <= 0) return;
+    const selection = option.selections?.find((row) => row.selection_id === selectionId);
+    if (!selection) return;
+    const overrideQty = typeof entry === 'object' && entry !== null
+      ? Number(/** @type {{ qty?: unknown }} */ (entry).qty)
+      : NaN;
+    const fallbackQty = selection.qty > 0 ? selection.qty : 1;
+    const qty = Number.isFinite(overrideQty) && overrideQty > 0
+      ? overrideQty
+      : fallbackQty;
+    lines.push({ selection, qty });
+  });
+
+  return lines;
+}
+
+/**
  * One-off configured total (price-bundle sum before subscription %).
  *
  * @param {AccsBundleOption[]} bundleOptions
- * @param {Record<number, number>} selectionState
+ * @param {Record<number, unknown>} selectionState
  * @returns {number}
  */
 export function calculateConfiguredTotal(bundleOptions, selectionState) {
   if (!Array.isArray(bundleOptions)) return 0;
 
   const total = bundleOptions.reduce((sum, option) => {
-    const selectionId = selectionState[option.option_id];
-    if (selectionId == null) return sum;
-    const selection = option.selections?.find((row) => row.selection_id === selectionId);
-    if (!selection) return sum;
-    const qty = selection.qty > 0 ? selection.qty : 1;
-    return sum + (Math.max(0, selection.price) * qty);
+    const lines = resolveSelectedLines(option, selectionState[option.option_id]);
+    const optionSum = lines.reduce(
+      (lineSum, { selection, qty }) => lineSum + (Math.max(0, selection.price) * qty),
+      0,
+    );
+    return sum + optionSum;
   }, 0);
 
   return Math.max(0, total);
@@ -88,7 +123,7 @@ export function calculateConfiguredTotal(bundleOptions, selectionState) {
  * Apply percent on each selection line, then sum.
  *
  * @param {AccsBundleOption[]} bundleOptions
- * @param {Record<number, number>} selectionState
+ * @param {Record<number, unknown>} selectionState
  * @param {number} percent
  * @returns {number}
  */
@@ -100,13 +135,12 @@ function calculateScaledConfiguredTotal(bundleOptions, selectionState, percent) 
   if (!Array.isArray(bundleOptions)) return 0;
 
   const total = bundleOptions.reduce((sum, option) => {
-    const selectionId = selectionState[option.option_id];
-    if (selectionId == null) return sum;
-    const selection = option.selections?.find((row) => row.selection_id === selectionId);
-    if (!selection) return sum;
-    const qty = selection.qty > 0 ? selection.qty : 1;
-    const line = Math.max(0, selection.price) * qty;
-    return sum + applyPlanPercent(line, percent);
+    const lines = resolveSelectedLines(option, selectionState[option.option_id]);
+    const optionSum = lines.reduce((lineSum, { selection, qty }) => {
+      const line = Math.max(0, selection.price) * qty;
+      return lineSum + applyPlanPercent(line, percent);
+    }, 0);
+    return sum + optionSum;
   }, 0);
 
   return Math.max(0, improvedRoundAmount(total, 2));

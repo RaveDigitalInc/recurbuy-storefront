@@ -7,7 +7,7 @@ import {
   defaultSelectionState,
   extractAccsBundleOptions,
   rewriteFactMoneyAmounts,
-  selectionStateFromAccsOptionUids,
+  selectionEntriesFromAccsOptionUids,
 } from './bundle-price.js';
 import { toMoney } from './pdp-eligibility-request.js';
 import {
@@ -88,7 +88,7 @@ function resolveBundleSelectionState(
   const uids = values?.optionsUIDs
     || /** @type {{ optionUIDs?: string[] }} */ (product)?.optionUIDs
     || [];
-  const fromUids = selectionStateFromAccsOptionUids(
+  const fromUids = selectionEntriesFromAccsOptionUids(
     Array.isArray(uids) ? uids : [],
   );
   if (Object.keys(fromUids).length > 0) return fromUids;
