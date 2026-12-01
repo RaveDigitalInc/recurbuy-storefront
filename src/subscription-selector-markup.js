@@ -58,6 +58,28 @@ export function renderRadioOptions({
  *   locale: string,
  * }} args
  */
+/**
+ * @param {MoneyAmount|null|undefined} standardPrice
+ * @param {string} locale
+ * @returns {string}
+ */
+function formatDropdownOneTimeLabel(standardPrice, locale) {
+  return standardPrice
+    ? `One-time purchase — ${formatMoney(standardPrice, locale)}`
+    : 'One-time purchase';
+}
+
+/**
+ * @param {SubscriptionPlan} plan
+ * @param {string} locale
+ * @returns {string}
+ */
+function formatDropdownPlanLabel(plan, locale) {
+  const price = formatMoney(getPlanDisplayPrice(plan), locale);
+  const period = formatPeriod(plan.period);
+  return [plan.label, price, period].filter(Boolean).join(' — ');
+}
+
 export function renderDropdownOptions({
   eligibility,
   selectedValue,
@@ -65,9 +87,7 @@ export function renderDropdownOptions({
   standardPrice,
   locale,
 }) {
-  const oneTimeLabel = standardPrice
-    ? `One-time purchase — ${formatMoney(standardPrice, locale)}`
-    : 'One-time purchase';
+  const oneTimeLabel = formatDropdownOneTimeLabel(standardPrice, locale);
 
   return `
     <div class="subscription-selector__subscribe subscription-selector__subscribe--dropdown">
@@ -77,9 +97,7 @@ export function renderDropdownOptions({
         <select class="subscription-selector__dropdown" name="subscription-choice" aria-label="Subscription plan">
           ${allowOneTime ? `<option value="${ONE_TIME_VALUE}" ${selectedValue === ONE_TIME_VALUE ? 'selected' : ''}>${escapeHtml(oneTimeLabel)}</option>` : ''}
           ${eligibility.plans.map((plan) => {
-    const price = formatMoney(getPlanDisplayPrice(plan), locale);
-    const period = formatPeriod(plan.period);
-    const label = [plan.label, price, period].filter(Boolean).join(' — ');
+    const label = formatDropdownPlanLabel(plan, locale);
     return `<option value="${escapeHtml(plan.id)}" ${selectedValue === plan.id ? 'selected' : ''}>${escapeHtml(label)}</option>`;
   }).join('')}
         </select>
@@ -331,6 +349,23 @@ export function updateDisplayedPrices(root, eligibility, standardPrice, locale) 
     if (priceNode) priceNode.textContent = formatMoney(getPlanDisplayPrice(plan), locale);
     const savingNode = root.querySelector(`[data-subscription-saving="${CSS.escape(plan.id)}"]`);
     if (savingNode) savingNode.textContent = formatDiscount(plan.discount);
+  });
+
+  const select = /** @type {HTMLSelectElement|null} */ (
+    root.querySelector('select.subscription-selector__dropdown')
+  );
+  if (!select) return;
+
+  const planById = new Map(eligibility.plans.map((plan) => [String(plan.id), plan]));
+  Array.from(select.options).forEach((opt) => {
+    if (opt.value === ONE_TIME_VALUE) {
+      opt.textContent = formatDropdownOneTimeLabel(standardPrice, locale);
+      return;
+    }
+    const plan = planById.get(opt.value);
+    if (plan) {
+      opt.textContent = formatDropdownPlanLabel(plan, locale);
+    }
   });
 }
 
