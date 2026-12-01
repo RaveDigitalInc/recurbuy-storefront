@@ -54,7 +54,7 @@ function productSkuCandidates(product) {
     configured.sku,
   ];
 
-  // Grouped product children exposed on AccS PDP model.
+  // Grouped product children exposed on AccS PDP model (directly or under options[].values/items).
   const groupedCollections = [
     product.items,
     product.associatedProducts,
@@ -69,6 +69,21 @@ function productSkuCandidates(product) {
       raw.push(entry.sku, entry.product?.sku);
     });
   });
+
+  if (Array.isArray(product.options)) {
+    product.options.forEach((option) => {
+      let optionItems = [];
+      if (Array.isArray(option?.items)) {
+        optionItems = option.items;
+      } else if (Array.isArray(option?.values)) {
+        optionItems = option.values;
+      }
+      optionItems.forEach((entry) => {
+        if (!entry || typeof entry !== 'object') return;
+        raw.push(entry.sku, entry.product?.sku);
+      });
+    });
+  }
 
   // Server subscription-config also lists grouped childSkus when available.
   const productId = product.externalParentId || product.externalId || product.id;
