@@ -6,7 +6,7 @@ Install so stock Adobe `install:dropins` vendors the package — **do not fork `
 
 **Requires** [aem-boilerplate-commerce](https://github.com/hlxsites/aem-boilerplate-commerce) **v11+** (cart drop-in 3.x): RecurBuy hooks into `CORE_FETCH_GRAPHQL` from `scripts/commerce.js`. Older bases (v3, cart 1.x) are not supported.
 
-RecurBuy is an **add-on**: it only rewrites subscription add-to-cart and paints RecurBuy cart/PDP UI. One-time traffic and host cart lines stay on native Adobe drop-in paths (`createRecurbuyCart` + `CartModel.transformer` + raw GraphQL normaliser). Stock touch points are only the three CLI patches (`head.html`, `build.mjs`, `scripts/initializers/cart.js`).
+RecurBuy is an **add-on**: it only rewrites subscription add-to-cart and paints RecurBuy cart/PDP UI. One-time traffic and host cart lines stay on native Adobe drop-in paths (`createRecurbuyCart` + `CartModel.transformer` + raw GraphQL normaliser). Stock touch points are only the five CLI patches (`head.html`, `build.mjs`, `scripts/initializers/cart.js`, `scripts/initializers/checkout.js`, `scripts/commerce.js`).
 
 ---
 
@@ -29,7 +29,7 @@ From the **merchant storefront root** (not this package repo):
 
 ```bash
 # 1) Alias (published name stays @aheadworks/recurbuy-eds)
-npm install @dropins/storefront-recurbuy@npm:@aheadworks/recurbuy-eds@0.2.0
+npm install @dropins/storefront-recurbuy@npm:@aheadworks/recurbuy-eds@latest
 
 # 2) Stock patches + templates + .recurbuy-eds.json
 npx recurbuy-eds init
@@ -52,7 +52,7 @@ Local tarball (before registry publish):
 
 ```bash
 npm pack                         # in this package repository
-npm install "@dropins/storefront-recurbuy@file:/path/to/aheadworks-recurbuy-eds-0.2.24.tgz"
+npm install "@dropins/storefront-recurbuy@file:/path/to/aheadworks-recurbuy-eds-0.2.25.tgz"
 ```
 
 Panel side (separate): Connection + AccS webhooks + subscription options on products.
@@ -271,9 +271,9 @@ npx recurbuy-eds uninstall --remove-files
 
 ## Patches & upgrades (stock Adobe files)
 
-Stock touch points: `head.html`, `build.mjs`, `scripts/initializers/cart.js`.
+Stock touch points: `head.html`, `build.mjs`, `scripts/initializers/cart.js`, `scripts/initializers/checkout.js`, `scripts/commerce.js`.
 
-Patches live in **`patches/<theme-version>/`**, matching storefront `package.json` `"version"` (e.g. `11.0.0`).  
+Patches live in **`patches/<theme-version>/`**, matching storefront `package.json` `"version"` (e.g. `11.0.0`, `12.0.0`).  
 `init` / `upgrade` choose that folder from the theme version.
 
 Each manifest entry: `id`, `version`, `file`, `patch`.  
@@ -284,8 +284,10 @@ Commit **`.recurbuy-eds.json`** with the storefront (suite + applied patch versi
 | id | File |
 |----|------|
 | `cart-loader` | `scripts/initializers/cart.js` |
+| `checkout-loader` | `scripts/initializers/checkout.js` |
 | `import-map` | `head.html` |
 | `build-cart-attrs` | `build.mjs` |
+| `section-metadata` | `scripts/commerce.js` |
 
 ```bash
 # Newer RecurBuy, same theme
@@ -409,7 +411,7 @@ The package is an add-on: it acts only on RecurBuy options and lines.
 1. A cart or PDP without RecurBuy data is a strict no-op: no data change, no DOM write, no request.
 2. A cart line / option counts as ours only by our quote marker plus its own option id — never by title.
 3. Other modules' cart-line attributes are never read or shown.
-4. Only `head.html`, `build.mjs` and `scripts/initializers/cart.js` of the stock theme are patched (additive lines).
+4. Only `head.html`, `build.mjs`, `scripts/initializers/cart.js`, `scripts/initializers/checkout.js`, and `scripts/commerce.js` of the stock theme are patched (additive lines).
 5. FetchGraphQL / model hooks pass through unless a RecurBuy selection or line is involved.
 6. Everything is disposable (`dispose()` restores the host's hooks and removes our DOM).
 
@@ -449,4 +451,4 @@ npm run verify:install -- --ref <tag>  # Adobe git tag for clone; --keep keeps t
 npm run verify:patch-upgrade           # id@version upgrade scenarios
 ```
 
-`verify:install` fails if `init` touches stock files beyond `head.html`, `build.mjs`, `scripts/initializers/cart.js`, and `package.json`, or if `uninstall` does not restore them.
+`verify:install` fails if `init` touches stock files beyond `head.html`, `build.mjs`, `scripts/initializers/cart.js`, `scripts/initializers/checkout.js`, `scripts/commerce.js`, and `package.json`, or if `uninstall` does not restore them.

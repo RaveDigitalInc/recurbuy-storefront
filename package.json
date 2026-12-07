@@ -1,6 +1,6 @@
 {
   "name": "@aheadworks/recurbuy-eds",
-  "version": "0.2.24",
+  "version": "0.2.25",
   "description": "RecurBuy subscription drop-in for Adobe Commerce Storefront (EDS, aem-boilerplate-commerce v11+). Installed under the npm alias @dropins/storefront-recurbuy so stock install:dropins vendors it.",
   "type": "module",
   "publishConfig": {
@@ -12,7 +12,7 @@
   "main": "./api.js",
   "module": "./api.js",
   "bin": {
-    "recurbuy-eds": "./bin/recurbuy-eds.js"
+    "recurbuy-eds": "bin/recurbuy-eds.js"
   },
   "exports": {
     ".": "./api.js",
