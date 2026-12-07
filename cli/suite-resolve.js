@@ -13,7 +13,7 @@ import {
   loadManifest,
 } from './apply-patches.js';
 import { readInstallState } from './install-state.js';
-import { readText, resolvePath } from './lib.js';
+import { PACKAGE_NAME, readText, resolvePath } from './lib.js';
 
 /**
  * Read Adobe boilerplate version from the merchant storefront package.json.
@@ -30,7 +30,7 @@ export function readBoilerplateIdentity(cwd) {
     const version = String(pkg.version || '');
     if (!version) return null;
     // This package's own package.json is not a storefront theme.
-    if (name === '@recurbuy/storefront-eds') return null;
+    if (name === PACKAGE_NAME) return null;
     return { name, version };
   } catch {
     return null;

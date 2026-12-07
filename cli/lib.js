@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const DEFAULT_DEP_KEY = '@dropins/storefront-recurbuy';
-export const PACKAGE_NAME = '@recurbuy/storefront-eds';
+export const PACKAGE_NAME = '@aheadworks/recurbuy-eds';
 
 /** The only values a merchant must enter, in `config.json` -> `public.default`. */
 export const REQUIRED_CONFIG_KEYS = {
@@ -62,7 +62,7 @@ export function ensureAliasDependency(pkg) {
   if (deps[DEFAULT_DEP_KEY]) {
     return { dependencies: deps, changed: false };
   }
-  // Prefer local file path if merchant already has @recurbuy/storefront-eds
+  // Prefer local file path if merchant already has @aheadworks/recurbuy-eds
   if (deps[PACKAGE_NAME]) {
     deps[DEFAULT_DEP_KEY] = deps[PACKAGE_NAME];
     delete deps[PACKAGE_NAME];

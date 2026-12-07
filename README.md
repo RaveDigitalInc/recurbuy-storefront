@@ -1,4 +1,4 @@
-# `@recurbuy/storefront-eds`
+# `@aheadworks/recurbuy-eds`
 
 RecurBuy **subscription drop-in** for Adobe Commerce Storefront (EDS).
 
@@ -28,8 +28,8 @@ RecurBuy panel only needs two browser-safe keys in storefront `config.json` — 
 From the **merchant storefront root** (not this package repo):
 
 ```bash
-# 1) Alias (published name stays @recurbuy/storefront-eds)
-npm install @dropins/storefront-recurbuy@npm:@recurbuy/storefront-eds@0.2.0
+# 1) Alias (published name stays @aheadworks/recurbuy-eds)
+npm install @dropins/storefront-recurbuy@npm:@aheadworks/recurbuy-eds@0.2.0
 
 # 2) Stock patches + templates + .recurbuy-eds.json
 npx recurbuy-eds init
@@ -52,7 +52,7 @@ Local tarball (before registry publish):
 
 ```bash
 npm pack                         # in this package repository
-npm install "@dropins/storefront-recurbuy@file:/path/to/recurbuy-storefront-eds-0.2.0.tgz"
+npm install "@dropins/storefront-recurbuy@file:/path/to/aheadworks-recurbuy-eds-0.2.24.tgz"
 ```
 
 Panel side (separate): Connection + AccS webhooks + subscription options on products.
@@ -289,7 +289,7 @@ Commit **`.recurbuy-eds.json`** with the storefront (suite + applied patch versi
 
 ```bash
 # Newer RecurBuy, same theme
-npm install @dropins/storefront-recurbuy@npm:@recurbuy/storefront-eds@NEWER
+npm install @dropins/storefront-recurbuy@npm:@aheadworks/recurbuy-eds@NEWER
 npx recurbuy-eds upgrade
 npm run install:dropins
 

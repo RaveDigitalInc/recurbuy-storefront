@@ -55,7 +55,7 @@ Options:
   --skip-content         With doctor: do not probe aem.live for Account page/menu
 
 Install:
-  npm install @dropins/storefront-recurbuy@npm:@recurbuy/storefront-eds@x.y.z
+  npm install @dropins/storefront-recurbuy@npm:@aheadworks/recurbuy-eds@x.y.z
   npx recurbuy-eds init
   npm run install:dropins
   # fill subscriptions-* in config.json
@@ -63,7 +63,7 @@ Install:
   npx recurbuy-eds doctor --org=… --repo=…
 
 Upgrade:
-  npm install @dropins/storefront-recurbuy@npm:@recurbuy/storefront-eds@NEWER
+  npm install @dropins/storefront-recurbuy@npm:@aheadworks/recurbuy-eds@NEWER
   npx recurbuy-eds upgrade
   npm run install:dropins
 

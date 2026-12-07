@@ -1,8 +1,11 @@
 {
-  "name": "@recurbuy/storefront-eds",
+  "name": "@aheadworks/recurbuy-eds",
   "version": "0.2.24",
   "description": "RecurBuy subscription drop-in for Adobe Commerce Storefront (EDS, aem-boilerplate-commerce v11+). Installed under the npm alias @dropins/storefront-recurbuy so stock install:dropins vendors it.",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "sideEffects": [
     "./styles/recurbuy-storefront.css"
   ],
@@ -57,10 +60,15 @@
     "eds",
     "dropins"
   ],
-  "license": "UNLICENSED",
+  "author": "Aheadworks",
+  "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/grinevich-gif/recurbuy-storefront.git"
+    "url": "git+https://github.com/RaveDigitalInc/recurbuy-storefront.git"
+  },
+  "homepage": "https://github.com/RaveDigitalInc/recurbuy-storefront#readme",
+  "bugs": {
+    "url": "https://github.com/RaveDigitalInc/recurbuy-storefront/issues"
   },
   "engines": {
     "node": ">=20"
