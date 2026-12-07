@@ -24,7 +24,9 @@ const ALLOWED_STOCK_CHANGES = new Set([
   'head.html',
   'package.json',
   'package-lock.json',
+  'scripts/commerce.js',
   'scripts/initializers/cart.js',
+  'scripts/initializers/checkout.js',
   'scripts/__dropins__/storefront-cart/fragments.js',
 ]);
 

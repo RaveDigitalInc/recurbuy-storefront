@@ -79,24 +79,13 @@ export function runInit(options) {
     report.push('scripts/initializers/recurbuy.js: already exists');
   }
 
-  // 6) commerce-subscriptions block
-  const blockDest = resolvePath(cwd, 'blocks', 'commerce-subscriptions');
-  const blockSrc = path.join(TEMPLATES, 'blocks', 'commerce-subscriptions');
-  const blockEntry = path.join(blockDest, 'commerce-subscriptions.js');
-  if (!fs.existsSync(path.join(blockSrc, 'commerce-subscriptions.js'))) {
-    warnings.push(`package template missing: ${blockSrc} — reinstall @dropins/storefront-recurbuy`);
-  } else if (fs.existsSync(blockEntry)) {
-    report.push('blocks/commerce-subscriptions: already exists');
-  } else {
-    report.push('blocks/commerce-subscriptions: create');
-    if (!dryRun) {
-      fs.mkdirSync(path.dirname(blockDest), { recursive: true });
-      fs.cpSync(blockSrc, blockDest, { recursive: true });
-      if (!fs.existsSync(blockEntry)) {
-        warnings.push('blocks/commerce-subscriptions copy failed — check disk permissions and re-run init');
-      }
-    }
-  }
+  // 6) RecurBuy EDS blocks (commerce-subscriptions + commerce-subscription-account)
+  ensureRecurBuyBlocks({
+    cwd,
+    dryRun,
+    report,
+    warnings,
+  });
 
   report.push('');
   report.push('Content + config:');

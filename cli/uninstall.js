@@ -84,6 +84,29 @@ export function runUninstall(options) {
     }
   }
 
+  const commercePath = resolvePath(cwd, 'scripts', 'commerce.js');
+  if (fs.existsSync(commercePath)) {
+    let commerce = readText(commercePath);
+    let commerceChanged = false;
+    if (commerce.includes('function applySectionMetadata(section)')) {
+      commerce = commerce.replace(
+        /\n\/\*\*\n \* Apply authored Section Metadata[\s\S]*?\n\}\n\n/,
+        '\n',
+      );
+      commerceChanged = true;
+    }
+    if (commerce.includes('applySectionMetadata(section);')) {
+      commerce = commerce.replace(/^[ \t]*applySectionMetadata\(section\);[ \t]*\n/m, '');
+      commerceChanged = true;
+    }
+    if (commerceChanged) {
+      commerce = commerce.replace(/^[ \t]*toCamelCase,[ \t]*\n/m, '');
+      commerce = commerce.replace(/^[ \t]*toClassName,[ \t]*\n/m, '');
+      report.push('scripts/commerce.js: remove applySectionMetadata patch');
+      if (!dryRun) writeText(commercePath, commerce);
+    }
+  }
+
   if (removeFiles) {
     const initializerPath = resolvePath(cwd, 'scripts', 'initializers', 'recurbuy.js');
     if (fs.existsSync(initializerPath)) {

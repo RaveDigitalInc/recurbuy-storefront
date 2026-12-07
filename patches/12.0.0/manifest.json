@@ -1,0 +1,40 @@
+{
+  "suite": "12.0.0",
+  "description": "Adobe Commerce storefront package.json version 12.0.0",
+  "match": {
+    "packageName": "@adobe/aem-boilerplate-commerce",
+    "packageVersions": ["12.0.0", "12.0.1", "12.0.2"]
+  },
+  "patches": [
+    {
+      "id": "cart-loader",
+      "version": 1,
+      "file": "scripts/initializers/cart.js",
+      "patch": "scripts.initializers.cart.js.patch"
+    },
+    {
+      "id": "checkout-loader",
+      "version": 1,
+      "file": "scripts/initializers/checkout.js",
+      "patch": "scripts.initializers.checkout.js.patch"
+    },
+    {
+      "id": "import-map",
+      "version": 1,
+      "file": "head.html",
+      "patch": "head.html.patch"
+    },
+    {
+      "id": "build-cart-attrs",
+      "version": 1,
+      "file": "build.mjs",
+      "patch": "build.mjs.patch"
+    },
+    {
+      "id": "section-metadata",
+      "version": 1,
+      "file": "scripts/commerce.js",
+      "patch": "scripts.commerce.js.patch"
+    }
+  ]
+}
