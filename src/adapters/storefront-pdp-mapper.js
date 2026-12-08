@@ -64,8 +64,8 @@ function resolveCurrency(currencyFormat, rawCurrency, fallback = 'USD') {
  * @returns {boolean}
  */
 function optionExistsForSelectedChild(optionNode, selectedChildId) {
-  if (!selectedChildId) return true;
   if (!optionNode || typeof optionNode !== 'object' || Array.isArray(optionNode)) return false;
+  if (!selectedChildId) return true;
   const record = /** @type {Record<string, any>} */ (optionNode);
   if (record.finalPrice || record.price) return true;
   return Boolean(record[selectedChildId]);
@@ -149,7 +149,9 @@ export function mapStorefrontPayloadToEligibility(payload, sku, pdpProduct, opti
     || (!selectedChildId && ('0' in options || '0' in (payload?.regularPrices?.options || {})));
   const allowOneTime = typeof optionList?.allowOneTime === 'boolean'
     ? optionList.allowOneTime
-    : pricesIncludeOneTime;
+    : (typeof payload?.isFirstOptionNoPlan === 'boolean'
+      ? payload.isFirstOptionNoPlan
+      : pricesIncludeOneTime);
 
   const rawDefaultType = payload?.preselectDefault?.subscriptionOptionId
     ? 'subscription'
