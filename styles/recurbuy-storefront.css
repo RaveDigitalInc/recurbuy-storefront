@@ -23,9 +23,14 @@
 }
 
 .product-details__subscription-details {
-  margin-top: var(--spacing-medium);
-  margin-bottom: var(--spacing-medium);
+  margin: var(--spacing-small, 0.5rem) 0 0;
   grid-column: 1 / -1;
+}
+
+.product-details__subscription-details .subscription-selector__details {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 .product-details__subscription-details:empty,
@@ -175,12 +180,18 @@
 .subscription-selector__dropdown {
   width: 100%;
   min-height: 2.5rem;
-  padding: var(--spacing-xsmall);
+  padding: var(--spacing-xsmall) 2.5rem var(--spacing-xsmall) var(--spacing-xsmall);
   border: var(--shape-border-width-1) solid var(--color-neutral-300);
   border-radius: var(--shape-border-radius-1);
-  background: var(--color-neutral-50);
+  background-color: var(--color-neutral-50);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%232d2d2d' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 12px 8px;
   color: var(--color-neutral-800);
   font: var(--type-body-2-default-font);
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 .visually-hidden {
@@ -540,6 +551,7 @@
   height: 0;
   overflow: clip;
   opacity: 0;
+  content-visibility: hidden;
   transition:
     height 220ms ease,
     opacity 220ms ease,
@@ -549,6 +561,7 @@
 .cart-mini-cart .cart-subscription-details__disclosure[open]::details-content {
   height: auto;
   opacity: 1;
+  content-visibility: visible;
 }
 
 @media (prefers-reduced-motion: reduce) {

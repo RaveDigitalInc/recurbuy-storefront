@@ -167,13 +167,13 @@ function mountInBlock(block, selectors, registerSelectionProvider) {
   const roots = createDeferredRoots({
     roots: [priceRoot, selectorRoot, detailsRoot],
     attach: () => {
-      price.after(priceRoot, selectorRoot);
-      const detailsAnchor = block.querySelector(selectors.detailsAfterSelector);
-      if (detailsAnchor) {
-        detailsAnchor.after(detailsRoot);
+      const shortDesc = block.querySelector('.product-details__short-description');
+      if (shortDesc instanceof HTMLElement) {
+        price.after(shortDesc, priceRoot, selectorRoot);
       } else {
-        selectorRoot.after(detailsRoot);
+        price.after(priceRoot, selectorRoot);
       }
+      selectorRoot.after(detailsRoot);
     },
   });
 

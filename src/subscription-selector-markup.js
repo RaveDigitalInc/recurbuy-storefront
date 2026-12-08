@@ -106,14 +106,33 @@ export function renderDropdownOptions({
   `;
 }
 
+export const SUBSCRIPTION_PLAN_LABEL = 'Subscription plan';
+
+/**
+ * Panel {@code subscribe_and_save} often ships the field name as copy.
+ * Shopper-facing fallback: Subscription plan.
+ *
+ * @param {unknown} raw
+ * @returns {string}
+ */
+export function resolveSubscribeAndSaveTitle(raw) {
+  const source = typeof raw === 'string' ? raw : '';
+  const plain = source.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!plain || /^subscribe and save(?:\s+text)?$/i.test(plain)) {
+    return SUBSCRIPTION_PLAN_LABEL;
+  }
+  return source.trim();
+}
+
 /** @param {{ text?: string, tooltip?: string, isVisible?: boolean }|undefined} saveCopy */
 export function renderSubscribeAndSaveHeading(saveCopy) {
   if (!saveCopy?.isVisible || !saveCopy.text) return '';
 
+  const title = resolveSubscribeAndSaveTitle(saveCopy.text);
   const tooltip = typeof saveCopy.tooltip === 'string' ? saveCopy.tooltip.trim() : '';
   return `
     <div class="subscription-selector__subscribe-and-save">
-      <span class="subscription-selector__subscribe-title">${sanitizeMerchantHtml(saveCopy.text)}</span>
+      <span class="subscription-selector__subscribe-title">${sanitizeMerchantHtml(title)}</span>
       ${tooltip ? `
         <span class="subscription-selector__tooltip">
           <button type="button" class="subscription-selector__tooltip-toggle" aria-label="Subscribe and save details" aria-describedby="subscription-subscribe-tooltip">?</button>
