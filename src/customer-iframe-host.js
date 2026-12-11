@@ -7,6 +7,7 @@ import {
   CUSTOMER_UNAUTHENTICATED,
   customerEmbedUrl,
   customerPanelOrigin,
+  readPanelEmbedOrigin,
 } from './customer-iframe-protocol.js';
 import { collectHostTheme } from './customer-theme.js';
 
@@ -32,7 +33,10 @@ export function mountCustomerIframe(rootEl, options = {}) {
   const getAuthToken = typeof options.getAuthToken === 'function'
     ? options.getAuthToken
     : getShopperAuthToken;
-  const { storefrontUrl, connectionToken } = getValidSubscriptionConfig();
+  const { storefrontUrl: configUrl, connectionToken } = getValidSubscriptionConfig();
+  const storefrontUrl = (typeof window !== 'undefined'
+    ? readPanelEmbedOrigin(window.location.search, window.sessionStorage)
+    : null) || configUrl;
   const embedSrc = customerEmbedUrl(storefrontUrl);
   const panelOrigin = customerPanelOrigin(storefrontUrl);
   const page = options.page === undefined ? 'list' : options.page;
@@ -94,6 +98,7 @@ export function mountCustomerIframe(rootEl, options = {}) {
       customerToken,
       page,
       theme: collectHostTheme(),
+      shopOrigin: window.location.origin,
     }, panelOrigin);
     handshakeDone = true;
   }

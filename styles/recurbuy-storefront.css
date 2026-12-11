@@ -23,7 +23,7 @@
 }
 
 .product-details__subscription-details {
-  margin: var(--spacing-small, 0.5rem) 0 0;
+  margin: var(--spacing-small, 0.5rem) 0 var(--spacing-big, 32px);
   grid-column: 1 / -1;
 }
 
@@ -641,6 +641,43 @@
   color: var(--color-neutral-800);
 }
 
+/* RecurBuy lines: drop-in still paints strike + sale when `discounted` is stale. */
+.dropin-cart-item:has(.cart-subscription-details) [data-testid="discount-total"] {
+  display: none;
+}
+
+.dropin-cart-item:has(.cart-subscription-details) [data-testid="regular-item-total"],
+.dropin-cart-item:has(.cart-subscription-details) [data-testid="including-tax-item-total"],
+.dropin-cart-item:has(.cart-subscription-details) [data-testid="regular-item-price"],
+.dropin-cart-item:has(.cart-subscription-details) [data-testid="including-tax-item-price"] {
+  text-decoration: none;
+}
+
+/* Mini-cart already shows `N x $unit`. Hide the matching row total. */
+.cart-mini-cart .dropin-cart-item:has(.cart-subscription-details) [data-testid="regular-item-total"],
+.cart-mini-cart .dropin-cart-item:has(.cart-subscription-details) [data-testid="including-tax-item-total"] {
+  display: none;
+}
+
+/* Cart already shows the row total under qty. Hide the duplicate unit above. */
+.commerce-cart .dropin-cart-item:has(.cart-subscription-details) [data-testid="regular-item-price"],
+.commerce-cart .dropin-cart-item:has(.cart-subscription-details) [data-testid="including-tax-item-price"] {
+  display: none;
+}
+
+/* See Details grows the popover. A scrollbar on the panel steals width (image/text jump). */
+.cart-mini-cart {
+  overflow: visible;
+  max-height: none;
+}
+
+.cart-mini-cart .cart-mini-cart__products,
+.cart-mini-cart .cart-mini-cart__list,
+.cart-mini-cart .cart-mini-cart__items {
+  overflow: visible;
+  max-height: none;
+}
+
 /* Mini-PDP edit modal: one scroll container; title and close share the same inset. */
 #mini-pdp-modal dialog {
   overflow: hidden;
@@ -771,7 +808,7 @@
 .recurbuy-user-prompt {
   position: fixed;
   inset: 0;
-  z-index: 1000;
+  z-index: 10000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -816,6 +853,14 @@
   color: var(--color-neutral-50, #fff);
 }
 
+.recurbuy-user-prompt-error,
+.recurbuy-user-prompt-success {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-small, 1rem);
+}
+
 .recurbuy-user-prompt-error {
   margin: 0 0 var(--spacing-small, 0.5rem);
   padding: var(--spacing-small, 0.5rem) var(--spacing-medium, 1rem);
@@ -824,6 +869,439 @@
   background: var(--color-alert-100, #fcebeb);
   color: var(--color-neutral-800, #2d2d2d);
   font: var(--type-body-2-default-font, inherit);
+}
+
+.recurbuy-user-prompt-flash__close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: -0.15rem -0.35rem 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--shape-border-radius-1, 2px);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.recurbuy-user-prompt-flash__close:hover {
+  background: rgb(0 0 0 / 6%);
+}
+
+.product-details__buttons .product-details__buttons__add-to-cart .dropin-button {
+  width: 100%;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  border-radius: 999px;
+}
+
+.product-details__buttons > div.product-details__add-to-subscription {
+  display: block;
+  grid-column: 1;
+  grid-row: 2;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.product-details__configuration:has(.product-details__add-to-subscription) {
+  margin-bottom: 3.5rem;
+}
+
+.product-details__add-to-subscription-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  box-sizing: border-box;
+  cursor: pointer;
+  border: var(--shape-border-width-1, 1px) solid var(--color-neutral-700, #4d4d4d);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-neutral-800, #2d2d2d);
+  font: inherit;
+  line-height: 1.25;
+}
+
+.product-details__add-to-subscription-button:hover:not(:disabled):not([aria-busy="true"]) {
+  background: var(--color-neutral-100, #f5f5f5);
+}
+
+.product-details__add-to-subscription-button-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.product-details__add-to-subscription-button-icon svg {
+  display: block;
+}
+
+.product-details__add-to-subscription-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.product-details__add-to-subscription-button[aria-busy="true"] {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.recurbuy-add-to-nearest {
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0 0;
+  box-sizing: border-box;
+}
+
+.cart-mini-cart__footer__ctas .recurbuy-add-to-nearest,
+.cart-mini-cart .recurbuy-add-to-nearest,
+.recurbuy-add-to-nearest[data-rb-variant="mini"] {
+  margin: 0;
+}
+
+.dropin-button.recurbuy-add-to-nearest__button {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  cursor: pointer;
+  border: var(--shape-border-width-1, 1px) solid var(--color-neutral-400, #d1d5db);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-neutral-800, #2d2d2d);
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.dropin-button.recurbuy-add-to-nearest__button:hover:not(:disabled):not([aria-busy="true"]) {
+  background: var(--color-neutral-100, #f5f5f5);
+}
+
+.recurbuy-add-to-nearest__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.recurbuy-add-to-nearest__button[aria-busy="true"] {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.recurbuy-add-to-nearest-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-small, 1rem);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--spacing-xsmall, 0.5rem) 0;
+  box-sizing: border-box;
+  font: var(--type-body-2-default-font, inherit);
+  letter-spacing: var(--type-body-2-default-letter-spacing, normal);
+  color: var(--color-neutral-800, #2d2d2d);
+}
+
+.cart__order-summary .recurbuy-add-to-nearest-total {
+  padding: 0;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.commerce-cart .cart__order-summary {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Native right column is flex-basis:auto and grows when RecurBuy totals/CTA land.
+   Lock a share close to that grown width so first paint already matches. */
+@media (min-width: 768px) {
+  .commerce-cart .cart__left-column {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .commerce-cart .cart__right-column {
+    flex: 0 0 38%;
+    width: 38%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+}
+
+.recurbuy-add-to-nearest-total__label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  white-space: normal;
+}
+
+.recurbuy-add-to-nearest-total__hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  padding: 0;
+  border: 1px solid var(--color-neutral-500, #8f8f8f);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--color-neutral-700, #4d4d4d);
+  font: 700 0.7rem/1 sans-serif;
+  cursor: help;
+}
+
+.recurbuy-add-to-nearest-total__amount {
+  font: var(--type-body-2-emphasized-font, inherit);
+  letter-spacing: var(--type-body-2-emphasized-letter-spacing, normal);
+}
+
+.recurbuy-user-prompt--confirm .recurbuy-user-prompt__panel {
+  width: min(100%, 28rem);
+  padding: 1.5rem 2rem;
+  border-radius: var(--shape-border-radius-2, 8px);
+}
+
+.recurbuy-user-prompt--confirm .recurbuy-user-prompt__title {
+  margin: 0 0 0.75rem;
+  text-align: left;
+  font: var(--type-body-1-emphasized-font, inherit);
+  letter-spacing: var(--type-body-1-emphasized-letter-spacing, normal);
+  color: var(--color-neutral-800, #2d2d2d);
+}
+
+.recurbuy-user-prompt--confirm .recurbuy-user-prompt__message {
+  margin: 0;
+  text-align: left;
+  color: var(--color-neutral-700, #4b5563);
+}
+
+.recurbuy-user-prompt--confirm .recurbuy-user-prompt__actions {
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.recurbuy-user-prompt--confirm .recurbuy-user-prompt__cancel,
+.recurbuy-user-prompt--confirm .recurbuy-user-prompt__confirm {
+  min-height: 2.5rem;
+  padding: 0 1.25rem;
+  border-radius: 999px;
+  font: var(--type-button-2-font, inherit);
+  letter-spacing: var(--type-button-2-letter-spacing, normal);
+}
+
+.recurbuy-user-prompt--confirm .recurbuy-user-prompt__cancel {
+  border: var(--shape-border-width-1, 1px) solid var(--color-neutral-400, #d1d5db);
+  background: #fff;
+  color: var(--color-neutral-800, #2d2d2d);
+}
+
+.recurbuy-user-prompt--confirm .recurbuy-user-prompt__confirm {
+  border-color: var(--color-neutral-800, #2d2d2d);
+  background: var(--color-neutral-800, #2d2d2d);
+  color: var(--color-neutral-50, #fff);
+}
+
+.recurbuy-user-prompt--wide .recurbuy-user-prompt__panel {
+  width: min(800px, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.recurbuy-user-prompt__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-small, 1rem);
+  margin: 0 0 var(--spacing-medium, 1rem);
+}
+
+.recurbuy-user-prompt__title {
+  margin: 0;
+  font: var(--type-body-1-emphasized-font, inherit);
+  letter-spacing: var(--type-body-1-emphasized-letter-spacing, normal);
+  color: var(--color-neutral-800, #2d2d2d);
+}
+
+.recurbuy-user-prompt__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--shape-border-radius-1, 2px);
+  background: transparent;
+  color: var(--color-neutral-800, #2d2d2d);
+  cursor: pointer;
+  line-height: 0;
+}
+
+.recurbuy-user-prompt__close:hover {
+  background: var(--color-neutral-100, #f5f5f5);
+}
+
+.recurbuy-user-prompt__table-wrap {
+  overflow: visible;
+  margin: 0;
+}
+
+.recurbuy-user-prompt__table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font: var(--type-body-2-default-font, inherit);
+  letter-spacing: var(--type-body-2-default-letter-spacing, normal);
+  color: var(--color-neutral-800, #2d2d2d);
+}
+
+.recurbuy-user-prompt__table th,
+.recurbuy-user-prompt__table td {
+  padding: var(--spacing-xsmall, 0.5rem) var(--spacing-small, 1rem);
+  text-align: left;
+  vertical-align: middle;
+  border-bottom: var(--shape-border-width-1, 1px) solid var(--color-neutral-400, #c2c2c2);
+  white-space: normal;
+}
+
+.recurbuy-user-prompt__table th {
+  font: var(--type-body-2-emphasized-font, inherit);
+  letter-spacing: var(--type-body-2-emphasized-letter-spacing, normal);
+}
+
+.recurbuy-user-prompt__table th:first-child,
+.recurbuy-user-prompt__table td:first-child {
+  width: 2rem;
+  padding-left: var(--spacing-xsmall, 0.5rem);
+  padding-right: var(--spacing-xsmall, 0.5rem);
+}
+
+.recurbuy-user-prompt__table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.recurbuy-user-prompt__row {
+  cursor: pointer;
+}
+
+.recurbuy-user-prompt__row:has(input:checked) td {
+  background: var(--color-neutral-100, #f5f5f5);
+}
+
+.recurbuy-user-prompt__row:has(input:checked) td:first-child {
+  border-radius: var(--shape-border-radius-2, 4px) 0 0 var(--shape-border-radius-2, 4px);
+}
+
+.recurbuy-user-prompt__row:has(input:checked) td:last-child {
+  border-radius: 0 var(--shape-border-radius-2, 4px) var(--shape-border-radius-2, 4px) 0;
+}
+
+.recurbuy-user-prompt--wide .recurbuy-user-prompt__actions {
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--spacing-small, 1rem);
+  margin-top: 2rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.recurbuy-user-prompt--wide .recurbuy-user-prompt__cancel,
+.recurbuy-user-prompt--wide .recurbuy-user-prompt__confirm {
+  min-height: 2.75rem;
+  padding: 0 var(--spacing-medium, 1.5rem);
+  border-radius: 999px;
+  font: var(--type-button-2-font, inherit);
+  letter-spacing: var(--type-button-2-letter-spacing, normal);
+}
+
+.recurbuy-user-prompt--wide .recurbuy-user-prompt__cancel {
+  border: 0;
+  background: transparent;
+  color: var(--color-neutral-700, #4d4d4d);
+  padding: 0 var(--spacing-small, 1rem);
+}
+
+.recurbuy-user-prompt--wide .recurbuy-user-prompt__cancel:hover {
+  background: transparent;
+  color: var(--color-neutral-800, #2d2d2d);
+  text-decoration: underline;
+}
+
+.recurbuy-user-prompt__choices {
+  display: grid;
+  gap: var(--spacing-small, 0.5rem);
+  margin: 0 0 var(--spacing-medium, 1rem);
+  padding: 0;
+  border: 0;
+  position: relative;
+}
+
+.recurbuy-user-prompt__legend {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+}
+
+.recurbuy-user-prompt__choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spacing-small, 0.5rem);
+  padding: var(--spacing-xsmall, 0.25rem) var(--spacing-small, 0.5rem);
+  border: var(--shape-border-width-1, 1px) solid transparent;
+  border-radius: var(--shape-border-radius-1, 2px);
+  font: var(--type-body-2-default-font, inherit);
+  color: var(--color-neutral-800, #2d2d2d);
+  cursor: pointer;
+}
+
+.recurbuy-user-prompt__choice:has(input:checked) {
+  border-color: var(--color-brand-700, #376dce);
+  background: var(--color-brand-100, #e8f0fe);
+}
+
+.recurbuy-user-prompt-success {
+  margin: 0 0 var(--spacing-small, 0.5rem);
+  padding: var(--spacing-small, 0.5rem) var(--spacing-medium, 1rem);
+  border: var(--shape-border-width-1, 1px) solid var(--color-positive-500, #378f3c);
+  border-radius: var(--shape-border-radius-1, 2px);
+  background: var(--color-positive-100, #ebf7ed);
+  color: var(--color-neutral-800, #2d2d2d);
+  font: var(--type-body-2-default-font, inherit);
+}
+
+.recurbuy-user-prompt-success a {
+  color: var(--color-brand-700, #376dce);
+  text-decoration: underline;
+}
+
+.recurbuy-user-prompt-success a:hover {
+  color: var(--color-brand-800, #2653a5);
 }
 
 /* Checkout success — subscription profile line under order number (SARP profiles_info.phtml) */

@@ -46,7 +46,11 @@ export function installRecurBuyStorefront({ cartClient }) {
       () => installCartModelTransformer(),
       ({ registerSelectionProvider }) => autoMountProductDetails({ registerSelectionProvider }),
       ({ registerSelectionProvider }) => autoMountMiniPdp({ registerSelectionProvider }),
-      () => installCartUiRuntime(),
+      () => installCartUiRuntime({
+        getCartData: getCartDataFromCache,
+        refreshCart,
+        getShopperToken: getShopperAuthToken,
+      }),
       () => installCheckoutSuccessRuntime({
         events,
         getAuthToken: getShopperAuthToken,

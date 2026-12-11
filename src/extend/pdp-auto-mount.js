@@ -7,6 +7,7 @@
 import { events } from '@dropins/tools/event-bus.js';
 import { peekCachedSubscriptionConfig } from '../adapters/subscription-config-cache.js';
 import { createDeferredRoots } from './deferred-roots.js';
+import { attachPdpAddToSubscription } from './pdp-add-to-subscription.js';
 import {
   attachPdpSubscription,
 } from './product-details.js';
@@ -177,16 +178,39 @@ function mountInBlock(block, selectors, registerSelectionProvider) {
     },
   });
 
+  /** @type {{ sync: () => void, onProductValid: (valid: boolean) => void, destroy: () => void }} */
+  const addToSubscription = {
+    sync() {},
+    onProductValid() {},
+    destroy() {},
+  };
+
   const controller = attachPdpSubscription({
     selectorRoot,
     priceRoot,
     productPriceRoot: price,
     detailsRoot,
-    onChange: (_selection, meta) => roots.setVisible(meta.visible),
+    onChange: (_selection, meta) => {
+      roots.setVisible(meta.visible);
+      addToSubscription.sync();
+    },
   });
 
-  const validListener = events.on('pdp/valid', controller.onProductValid, { eager: true });
+  Object.assign(addToSubscription, attachPdpAddToSubscription({
+    block,
+    atcSelector: selectors.atcSelector,
+    getSelection: () => controller.getSelection(),
+    isSelectionValid: () => controller.isSelectionValid(),
+    isActive: () => controller.isActive(),
+    getProductData: () => catalogProductData(events.lastPayload('pdp/data')),
+  }));
+
+  const validListener = events.on('pdp/valid', (valid) => {
+    controller.onProductValid(valid);
+    addToSubscription.onProductValid(valid);
+  }, { eager: true });
   const stopBinding = bindAtcButton(block, controller, selectors.atcSelector);
+  addToSubscription.sync();
 
   const unregister = registerSelectionProvider({
     matches(skus) {
@@ -202,6 +226,7 @@ function mountInBlock(block, selectors, registerSelectionProvider) {
     unregister();
     stopBinding();
     validListener.off();
+    addToSubscription.destroy();
     controller.destroy?.();
     roots.dispose();
   };
