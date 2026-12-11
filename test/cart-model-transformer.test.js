@@ -153,6 +153,8 @@ describe('transformCartModel', () => {
     assert.equal(patch.items[0].regularPrice.value, 5.6);
     assert.equal(patch.items[0].total.value, 5.6);
     assert.equal(patch.items[0].price.value, 5.6);
+    assert.equal(patch.items[0].discounted, false);
+    assert.equal(patch.items[0].originalItemPrice.value, 5.6);
   });
 
   it('accepts CartModel-shaped items for characterization', () => {
@@ -172,6 +174,7 @@ describe('transformCartModel', () => {
 
     assert.equal(patch.items[0].regularPrice.value, 22.5);
     assert.equal(patch.items[0].total.value, 22.5);
+    assert.equal(patch.items[0].discounted, false);
     assert.ok(Array.isArray(patch.miniCartMaxItems));
   });
 

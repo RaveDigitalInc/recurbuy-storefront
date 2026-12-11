@@ -95,6 +95,8 @@ function transformRawCartItem(raw) {
   if (aligned.total) patch.total = aligned.total;
   if (aligned.price) patch.price = aligned.price;
   if (aligned.rowTotal) patch.rowTotal = aligned.rowTotal;
+  if (aligned.originalItemPrice) patch.originalItemPrice = aligned.originalItemPrice;
+  if (aligned.discounted === false) patch.discounted = false;
 
   return patch;
 }
@@ -180,6 +182,8 @@ function resolveMiniCartMax(value) {
  *   total?: { value: number, currency: string },
  *   price?: { value: number, currency: string },
  *   rowTotal?: { value: number, currency: string },
+ *   originalItemPrice?: { value: number, currency: string },
+ *   discounted?: boolean,
  * }}
  */
 function alignPlanUnitDisplayFields(item, recurbuy) {
@@ -265,6 +269,10 @@ function alignPlanUnitDisplayFields(item, recurbuy) {
   if (totalNeedsAlign) patch.total = rowMoney;
   if (!item.price || item.price.value !== unit) patch.price = planMoney;
   if (!item.rowTotal) patch.rowTotal = rowMoney;
+  // Drop-in paints strikethrough + sale when `discounted` is true, even if
+  // regularPrice and total already match — duplicate `$0.63 $0.63`.
+  patch.discounted = false;
+  patch.originalItemPrice = planMoney;
   return patch;
 }
 

@@ -2,13 +2,18 @@
  * Cart / mini-cart / checkout subscription UI without patching stock blocks.
  * Listens to cart/data and paints into Adobe drop-in DOM.
  *
- * Add-on contract: acts only on RecurBuy lines. Without a RecurBuy line in the
- * cart it touches nothing except our own previously painted nodes and makes no
- * network request; rows of other lines never get a RecurBuy node.
+ * RecurBuy line paint still requires a RecurBuy line. Add to Nearest does not:
+ * GET checkout/nearest runs for any logged-in non-empty cart.
  */
 
 import { events } from '@dropins/tools/event-bus.js';
-import { getCartDataFromCache } from '@dropins/storefront-cart/api.js';
+import { getCartDataFromCache, refreshCart } from '@dropins/storefront-cart/api.js';
+import { getShopperAuthToken } from '../auth.js';
+import {
+  cartItemCount,
+  isCartUiMutation,
+  shouldRepaintCartUi,
+} from '../cart-add-to-nearest.js';
 import { escapeHtml } from '../helpers/dom-html.js';
 import { ensureRecurBuyStyles } from '../helpers/ensure-styles.js';
 import { renderCartSubscriptionDetails } from '../cart-subscription-details.js';
@@ -18,6 +23,7 @@ import {
   resolveCartPaintScope,
   rowUidFromTestId,
 } from '../cart-ui-scope.js';
+import { createCartNearestUi } from './cart-add-to-nearest.js';
 import { createCartDetailsStore } from './cart-details-store.js';
 
 /**
@@ -95,10 +101,22 @@ function paintRowDetails(row, details, variant) {
     anchor.appendChild(host);
   }
 
+  const paintKey = `${variant}:${details?.planId || ''}:${details?.planLabel || ''}:${details?.price?.value ?? ''}:${details?.endsLabel || ''}`;
+  const disclosure = host.querySelector('.cart-subscription-details__disclosure');
+  const wasOpen = disclosure instanceof HTMLDetailsElement && disclosure.open;
+  if (host.getAttribute('data-rb-paint') === paintKey) {
+    return;
+  }
+
   host.replaceChildren();
   const detailsRoot = document.createElement('div');
   host.appendChild(detailsRoot);
   renderCartSubscriptionDetails(detailsRoot, details, { variant });
+  host.setAttribute('data-rb-paint', paintKey);
+  if (wasOpen) {
+    const next = host.querySelector('.cart-subscription-details__disclosure');
+    if (next instanceof HTMLDetailsElement) next.open = true;
+  }
 }
 
 /**
@@ -153,18 +171,25 @@ function paintOrderSummary(items, scope, checkoutConfig) {
  * @param {{
  *   isActive: () => boolean,
  *   getCartData: () => object|null|undefined,
+ *   nearestUi: ReturnType<typeof createCartNearestUi>,
  * }} deps `isActive` is false once the runtime is disposed mid-flight
  */
-async function paintFromCart(cartData, session, { isActive, getCartData }) {
-  const items = cartData?.items || getCartData()?.items || [];
+async function paintFromCart(cartData, session, { isActive, getCartData, nearestUi }) {
+  const resolved = cartData || getCartData();
+  const nearestSync = nearestUi.sync(resolved).catch((error) => {
+    console.error('RecurBuy nearest UI failed:', error);
+  });
+
+  const items = resolved?.items || getCartData()?.items || [];
   const scope = resolveCartPaintScope(items);
   if (!scope.active) {
     clearPaintedRuntimeNodes();
-    return;
+    await nearestSync;
+    return { needsSummaryWatch: false };
   }
 
-  await session.syncFromCartData(cartData);
-  if (!isActive()) return;
+  await session.syncFromCartData(resolved);
+  if (!isActive()) return { needsSummaryWatch: false };
 
   document.querySelectorAll('.dropin-cart-item').forEach((row) => {
     const uid = rowUid(row);
@@ -177,6 +202,7 @@ async function paintFromCart(cartData, session, { isActive, getCartData }) {
   });
 
   const summary = paintOrderSummary(items, scope, session.getCheckoutConfig());
+  await nearestSync;
   return summary;
 }
 
@@ -192,11 +218,18 @@ function clearPaintedRuntimeNodes() {
 /**
  * Safe on pages without cart UI.
  *
- * @param {{ getCartData?: () => object|null|undefined }} [options]
- *   `getCartData` reads the cart drop-in's cached cart (injectable for tests)
+ * @param {{
+ *   getCartData?: () => object|null|undefined,
+ *   refreshCart?: () => Promise<unknown>,
+ *   getShopperToken?: () => string|undefined,
+ * }} [options]
  * @returns {() => void} dispose — stops listeners/observer and removes painted nodes
  */
-export function installCartUiRuntime({ getCartData = getCartDataFromCache } = {}) {
+export function installCartUiRuntime({
+  getCartData = getCartDataFromCache,
+  refreshCart: refreshCartFn = refreshCart,
+  getShopperToken = getShopperAuthToken,
+} = {}) {
   if (typeof document === 'undefined') return () => {};
 
   let disposed = false;
@@ -205,6 +238,19 @@ export function installCartUiRuntime({ getCartData = getCartDataFromCache } = {}
   const session = createCartDetailsStore({
     getCartItems: () => getCartData()?.items || [],
   });
+  const nearestUi = createCartNearestUi({
+    refreshCart: refreshCartFn,
+    getShopperToken,
+  });
+
+  const cartUiNeedsRepaint = () => {
+    const cart = getCartData();
+    return shouldRepaintCartUi({
+      hasShopperToken: Boolean(getShopperToken()),
+      itemCount: cartItemCount(cart),
+      hasRecurbuyLines: hasRecurbuyLines(cart?.items),
+    });
+  };
 
   const stopSummaryObserver = () => {
     summaryObserver?.disconnect();
@@ -220,7 +266,7 @@ export function installCartUiRuntime({ getCartData = getCartDataFromCache } = {}
     }
     if (summaryObserver) return;
     summaryObserver = new MutationObserver(() => {
-      if (disposed || !hasRecurbuyLines(getCartData()?.items)) return;
+      if (disposed || !cartUiNeedsRepaint()) return;
       run(null);
     });
     summaryObserver.observe(host, { childList: true, subtree: true });
@@ -231,6 +277,7 @@ export function installCartUiRuntime({ getCartData = getCartDataFromCache } = {}
     paintFromCart(cartData, session, {
       isActive: () => !disposed,
       getCartData,
+      nearestUi,
     }).then((summary) => {
       if (disposed) return;
       removeCheckoutSummaryPaint();
@@ -248,23 +295,25 @@ export function installCartUiRuntime({ getCartData = getCartDataFromCache } = {}
   // only for a cart that has RecurBuy lines.
   const dataListener = events.on('cart/data', (cartData) => {
     run(cartData);
-    if (!hasRecurbuyLines(cartData?.items || getCartData()?.items)) return;
+    if (!shouldRepaintCartUi({
+      hasShopperToken: Boolean(getShopperToken()),
+      itemCount: cartItemCount(cartData || getCartData()),
+      hasRecurbuyLines: hasRecurbuyLines(cartData?.items || getCartData()?.items),
+    })) return;
     requestAnimationFrame(() => {
       run(cartData);
       requestAnimationFrame(() => run(cartData));
     });
   }, { eager: true });
 
-  // The mini-cart renders its rows when it is first opened, after the last
-  // cart/data. Paint again whenever new cart rows appear in the document.
+  const authListener = events.on('authenticated', () => {
+    run(getCartData());
+  });
+
   let scheduled = false;
-  const hasAddedCartRow = (mutations) => mutations.some(({ addedNodes }) => (
-    [...addedNodes].some((node) => node instanceof Element
-      && (node.matches('.dropin-cart-item') || node.querySelector('.dropin-cart-item')))
-  ));
   const observer = new MutationObserver((mutations) => {
-    if (scheduled || !hasAddedCartRow(mutations)) return;
-    if (!hasRecurbuyLines(getCartData()?.items)) return;
+    if (scheduled || !isCartUiMutation(mutations)) return;
+    if (!cartUiNeedsRepaint()) return;
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
@@ -277,8 +326,10 @@ export function installCartUiRuntime({ getCartData = getCartDataFromCache } = {}
     if (disposed) return;
     disposed = true;
     dataListener.off();
+    authListener.off();
     observer.disconnect();
     stopSummaryObserver();
+    nearestUi.destroy();
     clearPaintedRuntimeNodes();
     removeCheckoutSummaryPaint();
   };
