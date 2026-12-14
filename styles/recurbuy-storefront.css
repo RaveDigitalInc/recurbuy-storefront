@@ -1129,27 +1129,6 @@
   opacity: 0.7;
 }
 
-.recurbuy-add-to-nearest-total {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--spacing-small, 1rem);
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-  padding: var(--spacing-xsmall, 0.5rem) 0;
-  box-sizing: border-box;
-  font: var(--type-body-2-default-font, inherit);
-  letter-spacing: var(--type-body-2-default-letter-spacing, normal);
-  color: var(--color-neutral-800, #2d2d2d);
-}
-
-.cart__order-summary .recurbuy-add-to-nearest-total {
-  padding: 0;
-  min-width: 0;
-  flex-wrap: wrap;
-}
-
 .commerce-cart .cart__order-summary {
   width: 100%;
   min-width: 0;
@@ -1170,36 +1149,6 @@
     min-width: 0;
     box-sizing: border-box;
   }
-}
-
-.recurbuy-add-to-nearest-total__label {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  min-width: 0;
-  white-space: normal;
-}
-
-.recurbuy-add-to-nearest-total__hint {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 1.125rem;
-  height: 1.125rem;
-  padding: 0;
-  border: 1px solid var(--color-neutral-500, #8f8f8f);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--color-neutral-700, #4d4d4d);
-  font: 700 0.7rem/1 sans-serif;
-  cursor: help;
-}
-
-.recurbuy-add-to-nearest-total__amount {
-  font: var(--type-body-2-emphasized-font, inherit);
-  letter-spacing: var(--type-body-2-emphasized-letter-spacing, normal);
 }
 
 .recurbuy-user-prompt--confirm .recurbuy-user-prompt__panel {

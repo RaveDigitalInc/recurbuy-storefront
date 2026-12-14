@@ -29,9 +29,6 @@ export const PROFILE_PICKER_COLUMN_NEXT_AMOUNT = 'Next Payment Amount';
 /** Magento cart + mini-cart button title. */
 export const ADD_TO_NEAREST_LABEL = 'Add to Nearest Subscription';
 
-/** Magento cart shortcut next-payment row (`GetNearestData` subscriptionTotal). */
-export const SUBSCRIPTION_SUBTOTAL_LABEL = 'Subscription Subtotal';
-
 /** Magento cart confirm before POST checkout/nearest. */
 export const ADD_TO_NEAREST_CONFIRM = (
   'Are you sure you want to add products from the shopping cart to the nearest subscription?'
@@ -42,10 +39,6 @@ export const ADD_TO_NEAREST_CONFIRM_TITLE = 'Add to nearest subscription?';
 /** Confirm body when GET checkout/nearest includes RecurBuy `payment_date`. */
 export const ADD_TO_NEAREST_CONFIRM_WITH_DATE = (
   'Items in your cart will be added to your subscription dated :date.'
-);
-
-export const SUBSCRIPTION_SUBTOTAL_HINT = (
-  'Upcoming subscription payment plus items in this cart, excluding tax and shipping.'
 );
 
 /** Magento update-list empty / pay-upfront copy (not in storefront.php). */

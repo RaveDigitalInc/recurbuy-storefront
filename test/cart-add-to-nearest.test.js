@@ -3,8 +3,6 @@ import { describe, it } from 'node:test';
 import {
   ADD_TO_NEAREST_LABEL,
   buildNearestButtonMarkup,
-  buildNearestShortcutMarkup,
-  buildNearestTotalRowMarkup,
   cartItemCount,
   dropinCartId,
   isCartUiMutation,
@@ -182,35 +180,13 @@ describe('nearestRedirectHref', () => {
   });
 });
 
-describe('buildNearestShortcutMarkup', () => {
-  it('renders the Magento button label next to subscriptionTotal', () => {
-    const html = buildNearestShortcutMarkup({
-      isAllowed: true,
-      subscriptionTotal: '$89.00',
-    });
-    assert.ok(html.includes(ADD_TO_NEAREST_LABEL));
-    assert.ok(html.includes('$89.00'));
-    assert.ok(html.includes('Subscription Subtotal'));
-    assert.ok(html.includes('type="button"'));
-    assert.equal(html.includes('dropin-button--primary'), false);
-  });
-});
-
 describe('buildNearestButtonMarkup', () => {
   it('matches Checkout size (medium) without primary fill', () => {
     const html = buildNearestButtonMarkup();
     assert.ok(html.includes(ADD_TO_NEAREST_LABEL));
     assert.ok(html.includes('dropin-button--medium'));
+    assert.ok(html.includes('type="button"'));
     assert.equal(html.includes('dropin-button--primary'), false);
-  });
-});
-
-describe('buildNearestTotalRowMarkup', () => {
-  it('includes the Magento hint on Subscription Subtotal', () => {
-    const html = buildNearestTotalRowMarkup({ subscriptionTotal: '$5.00' });
-    assert.ok(html.includes('Subscription Subtotal'));
-    assert.ok(html.includes('$5.00'));
-    assert.ok(html.includes('excluding tax and shipping'));
   });
 });
 

@@ -10,9 +10,7 @@ import {
 import { getShopperAuthToken } from '../auth.js';
 import {
   NEAREST_HOST_CLASS,
-  NEAREST_TOTAL_HOST_CLASS,
   buildNearestButtonMarkup,
-  buildNearestTotalRowMarkup,
   cartItemCount,
   dropinCartId,
   isNearestButtonVisible,
@@ -55,8 +53,7 @@ export function createCartNearestUi({
   let submitting = false;
 
   function removeHosts() {
-    document.querySelectorAll(`.${NEAREST_HOST_CLASS}, .${NEAREST_TOTAL_HOST_CLASS}`)
-      .forEach((node) => node.remove());
+    document.querySelectorAll(`.${NEAREST_HOST_CLASS}`).forEach((node) => node.remove());
   }
 
   function paint() {
@@ -68,7 +65,6 @@ export function createCartNearestUi({
 
     ensureRecurBuyStyles();
     mountPoints().forEach(({ root, variant }) => {
-      paintTotalRow(root, variant);
       paintButton(root, variant);
     });
   }
@@ -93,31 +89,6 @@ export function createCartNearestUi({
         ?.addEventListener('click', onClick);
     }
     setBusy(host, submitting);
-  }
-
-  /**
-   * @param {HTMLElement} root
-   * @param {'cart'|'mini'} variant
-   */
-  function paintTotalRow(root, variant) {
-    const markup = buildNearestTotalRowMarkup(nearest);
-    let host = root.querySelector(`.${NEAREST_TOTAL_HOST_CLASS}`);
-    if (!markup) {
-      host?.remove();
-      return;
-    }
-    if (!(host instanceof HTMLElement)) {
-      host = document.createElement('div');
-      host.className = variant === 'cart'
-        ? `${NEAREST_TOTAL_HOST_CLASS} cart-order-summary__entry`
-        : NEAREST_TOTAL_HOST_CLASS;
-      host.setAttribute('data-rb-variant', variant);
-    }
-    placeTotalHost(root, host);
-    if (host.getAttribute('data-rb-markup') !== markup) {
-      host.innerHTML = markup;
-      host.setAttribute('data-rb-markup', markup);
-    }
   }
 
   async function onClick(event) {
@@ -264,43 +235,6 @@ function placeButtonHost(root, host) {
   }
   if (host.parentElement !== root) {
     root.appendChild(host);
-  }
-}
-
-/**
- * Keep Subscription Subtotal with other price rows, not between CTAs.
- *
- * @param {HTMLElement} root
- * @param {HTMLElement} host
- */
-function placeTotalHost(root, host) {
-  const subtotalPrice = root.querySelector('[data-testid="subtotal"]');
-  const subtotal = root.querySelector('.cart-order-summary__subTotal')
-    || subtotalPrice?.closest('.cart-order-summary__entry')
-    || root.querySelector('[data-testid="subtotal-content"]');
-  if (subtotal) {
-    if (subtotal.nextElementSibling !== host) {
-      subtotal.insertAdjacentElement('afterend', host);
-    }
-    return;
-  }
-  const ctas = root.querySelector('.cart-mini-cart__footer__ctas');
-  if (ctas?.parentElement) {
-    if (ctas.previousElementSibling !== host) {
-      ctas.parentElement.insertBefore(host, ctas);
-    }
-    return;
-  }
-  const total = root.querySelector('[data-testid="total-content"]')
-    || root.querySelector('.cart-order-summary__total');
-  if (total) {
-    if (total.previousElementSibling !== host) {
-      total.parentElement?.insertBefore(host, total);
-    }
-    return;
-  }
-  if (host.parentElement !== root) {
-    root.prepend(host);
   }
 }
 

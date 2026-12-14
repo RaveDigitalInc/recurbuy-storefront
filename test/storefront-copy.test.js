@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 import {
   ADD_TO_NEAREST_LABEL,
   ADD_TO_SUBSCRIPTION_LABEL,
-  SUBSCRIPTION_SUBTOTAL_LABEL,
   FLASH_ADD_TO_SUBSCRIPTION_SUCCESS,
   PROFILE_PICKER_ADD_LABEL,
   PROFILE_PICKER_TITLE,
@@ -17,7 +16,6 @@ describe('storefront copy', () => {
     assert.equal(PROFILE_PICKER_TITLE, 'Subscriptions');
     assert.equal(PROFILE_PICKER_ADD_LABEL, 'Add');
     assert.equal(ADD_TO_NEAREST_LABEL, 'Add to Nearest Subscription');
-    assert.equal(SUBSCRIPTION_SUBTOTAL_LABEL, 'Subscription Subtotal');
   });
 
   it('matches RecurBuy lang/en/storefront.php flash templates', () => {

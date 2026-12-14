@@ -6,8 +6,6 @@ import {
   ADD_TO_NEAREST_CONFIRM_WITH_DATE,
   ADD_TO_NEAREST_LABEL,
   FLASH_NEAREST_SUCCESS,
-  SUBSCRIPTION_SUBTOTAL_HINT,
-  SUBSCRIPTION_SUBTOTAL_LABEL,
   interpolateStorefrontCopy,
 } from './storefront-copy.js';
 
@@ -15,12 +13,9 @@ export {
   ADD_TO_NEAREST_CONFIRM,
   ADD_TO_NEAREST_CONFIRM_TITLE,
   ADD_TO_NEAREST_LABEL,
-  SUBSCRIPTION_SUBTOTAL_HINT,
-  SUBSCRIPTION_SUBTOTAL_LABEL,
 };
 
 export const NEAREST_HOST_CLASS = 'recurbuy-add-to-nearest';
-export const NEAREST_TOTAL_HOST_CLASS = 'recurbuy-add-to-nearest-total';
 
 /** Cart page summary + mini-cart nodes the nearest shortcut mounts into. */
 export const CART_UI_MOUNT_SELECTOR = [
@@ -28,7 +23,6 @@ export const CART_UI_MOUNT_SELECTOR = [
   '.cart-mini-cart',
   '.cart-mini-cart__footer',
   '.cart__order-summary',
-  '.recurbuy-add-to-nearest-total',
 ].join(', ');
 
 const NEAREST_SURFACE_SELECTOR = '.cart__order-summary, .cart-mini-cart__footer';
@@ -127,7 +121,7 @@ export function isCartUiMutation(mutations) {
 function isRecurBuyPaintRoot(node) {
   if (!node || node.nodeType !== 1 || typeof node.closest !== 'function') return false;
   return Boolean(node.closest(
-    '.cart-subscription-details, .recurbuy-runtime-attrs, .recurbuy-add-to-nearest, .recurbuy-add-to-nearest-total, .recurbuy-order-summary-runtime',
+    '.cart-subscription-details, .recurbuy-runtime-attrs, .recurbuy-add-to-nearest, .recurbuy-order-summary-runtime',
   ));
 }
 
@@ -205,31 +199,6 @@ export function buildNearestButtonMarkup() {
 }
 
 /**
- * Totals-row markup for Subscription Subtotal (lives with other price rows).
- *
- * @param {{ subscriptionTotal?: string|null }} nearest
- * @returns {string}
- */
-export function buildNearestTotalRowMarkup(nearest) {
-  const amount = typeof nearest?.subscriptionTotal === 'string'
-    ? nearest.subscriptionTotal.trim()
-    : '';
-  if (!amount) return '';
-  return `
-    <span class="${NEAREST_TOTAL_HOST_CLASS}__label">
-      ${escapeHtml(SUBSCRIPTION_SUBTOTAL_LABEL)}
-      <button
-        type="button"
-        class="${NEAREST_TOTAL_HOST_CLASS}__hint"
-        title="${escapeHtml(SUBSCRIPTION_SUBTOTAL_HINT)}"
-        aria-label="${escapeHtml(SUBSCRIPTION_SUBTOTAL_HINT)}"
-      >?</button>
-    </span>
-    <span class="${NEAREST_TOTAL_HOST_CLASS}__amount">${escapeHtml(amount)}</span>
-  `.trim();
-}
-
-/**
  * @param {{ paymentDate?: string|null }} [nearest]
  * @returns {{ title: string, message: string }}
  */
@@ -243,14 +212,3 @@ export function resolveNearestConfirmCopy(nearest) {
   };
 }
 
-/**
- * @param {{ subscriptionTotal?: string|null }} nearest
- * @returns {string}
- */
-export function buildNearestShortcutMarkup(nearest) {
-  const total = buildNearestTotalRowMarkup(nearest);
-  const totalHtml = total
-    ? `<p class="${NEAREST_TOTAL_HOST_CLASS}">${total}</p>`
-    : '';
-  return `${buildNearestButtonMarkup()}${totalHtml ? `\n    ${totalHtml}` : ''}`.trim();
-}
