@@ -87,7 +87,7 @@ export function showError(root, message) {
   banner.setAttribute('aria-live', 'assertive');
   banner.innerHTML = `<span>${escapeHtml(message)}</span>`;
   root.prepend(banner);
-  attachFlashDismiss(banner);
+  attachFlashDismiss(banner, { autoDismiss: false });
   revealBanner(banner);
 }
 
@@ -114,11 +114,12 @@ export function showSuccess(root, html) {
 }
 
 /**
- * Close control + Adobe InLineAlert-style auto-dismiss.
+ * Close control. Success auto-dismisses; errors stay until the shopper closes them.
  *
  * @param {HTMLElement} banner
+ * @param {{ autoDismiss?: boolean }} [options]
  */
-function attachFlashDismiss(banner) {
+function attachFlashDismiss(banner, { autoDismiss = true } = {}) {
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'recurbuy-user-prompt-flash__close';
@@ -126,6 +127,7 @@ function attachFlashDismiss(banner) {
   close.innerHTML = '<span aria-hidden="true">×</span>';
   close.addEventListener('click', () => banner.remove());
   banner.appendChild(close);
+  if (!autoDismiss) return;
   window.setTimeout(() => {
     if (banner.isConnected) banner.remove();
   }, FLASH_DISMISS_MS);
@@ -139,9 +141,10 @@ function attachFlashDismiss(banner) {
  */
 function revealBanner(el) {
   if (!(el instanceof HTMLElement)) return;
-  const pdpAlert = el.closest?.('.product-details__alert');
-  if (pdpAlert && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+  const onPdp = el.closest?.('.product-details, .product-details__alert');
+  if (onPdp && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
   }
   if (typeof el.scrollIntoView === 'function') {
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });

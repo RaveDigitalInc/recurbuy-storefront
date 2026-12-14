@@ -1,5 +1,6 @@
 /**
- * Checkout success subscription line (Magento SARP `profiles_info.phtml` parity).
+ * Checkout success subscription line (Magento SARP `profiles_info.phtml` parity)
+ * plus mini-cart subscription facts on OrderProductList rows.
  *
  * Renders "Your subscription profile is: <id>" right under the order number on
  * the checkout confirmation screen after `order/placed` (briefly polling while
@@ -11,7 +12,19 @@ import { getValidSubscriptionConfig, SUBSCRIPTION_REQUEST_TIMEOUT_MS } from '../
 import { RECURBUY_SUBSCRIPTION_OPTION_ID } from '../contract.js';
 import { escapeHtml } from '../helpers/dom-html.js';
 import { ensureRecurBuyStyles } from '../helpers/ensure-styles.js';
+import {
+  detailsForProductRows,
+  itemOptionEntries,
+  itemOptionsHaveSubscriptionMarker,
+  rememberSubscriptionSnapshot,
+  skuFromProductRow,
+} from '../order-subscription-details.js';
 import { hasRecurbuyLines } from '../recurbuy-line.js';
+import {
+  RUNTIME_ATTRS_CLASS,
+  paintSubscriptionRowDetails,
+  removeSubscriptionRowHost,
+} from './subscription-row-paint.js';
 
 export const CHECKOUT_SUCCESS_BLOCK_CLASS = 'recurbuy-checkout-success';
 const SUBSCRIPTION_POLL_DELAYS_MS = [0, 500, 800, 1000, 1500, 2000, 2500, 3000, 4000, 5000];
@@ -19,31 +32,9 @@ const FALLBACK_POLL_DELAYS_MS = [0, 800, 1500, 2500, 3500, 5000];
 const ORDER_DATA_POLL_DELAYS_MS = [0, 800, 1500, 2500, 3500, 5000];
 const SUBSCRIPTION_OPTION_VALUE_RE = /\[#\d+\]/;
 
-function itemOptionsHaveSubscriptionMarker(options) {
-  if (!Array.isArray(options)) return false;
-  return options.some((opt) => {
-    if (!opt || typeof opt !== 'object') return false;
-    const label = String(opt.label ?? opt.title ?? '').trim().toLowerCase();
-    const value = String(opt.value ?? '').trim();
-    if (SUBSCRIPTION_OPTION_VALUE_RE.test(value)) return true;
-    return label === 'subscription' && value !== '' && value.toLowerCase() !== 'one-time';
-  });
-}
-
 function hasSubscriptionOptionInItems(items) {
   if (!Array.isArray(items)) return false;
-  return items.some((item) => (
-    item
-    && typeof item === 'object'
-    && (
-      itemOptionsHaveSubscriptionMarker(item.selectedOptions)
-      || itemOptionsHaveSubscriptionMarker(item.selected_options)
-      || itemOptionsHaveSubscriptionMarker(item.enteredOptions)
-      || itemOptionsHaveSubscriptionMarker(item.entered_options)
-      || itemOptionsHaveSubscriptionMarker(item.customizableOptions)
-      || itemOptionsHaveSubscriptionMarker(item.customizable_options)
-    )
-  ));
+  return items.some((item) => itemOptionsHaveSubscriptionMarker(itemOptionEntries(item)));
 }
 
 function cartHasSubscriptionMarker(cart) {
@@ -278,6 +269,97 @@ function mountBlock(rootDocument, markup) {
   }
 }
 
+/**
+ * Magento SARP: totals, then collapsible "n Item in Cart" in the same sidebar.
+ *
+ * @param {Document|null|undefined} rootDocument
+ * @param {Array<unknown>|number|null|undefined} itemsOrCount
+ */
+export function wrapOrderConfirmationItemsInCart(rootDocument, itemsOrCount) {
+  const lists = rootDocument?.querySelectorAll?.(
+    '.order-confirmation__order-product-list, .commerce-order-product-list',
+  );
+  lists?.forEach((list) => wrapOneProductList(list, itemsOrCount, rootDocument));
+}
+
+/**
+ * @param {Element} list
+ * @param {Array<unknown>|number|null|undefined} itemsOrCount
+ * @param {Document} rootDocument
+ */
+function wrapOneProductList(list, itemsOrCount, rootDocument) {
+  if (!(list instanceof HTMLElement)) return;
+  if (!list.querySelector('.dropin-cart-item')) return;
+
+  const count = Array.isArray(itemsOrCount) && itemsOrCount.length
+    ? itemsOrCount.length
+    : list.querySelectorAll('.dropin-cart-item').length;
+  const label = count === 1 ? '1 Item in Cart' : `${count} Items in Cart`;
+
+  let details = list.querySelector(':scope > .order-confirmation__items-in-cart');
+  if (details instanceof HTMLDetailsElement) {
+    const summary = details.querySelector('.order-confirmation__items-in-cart-summary');
+    if (summary) summary.textContent = label;
+    return;
+  }
+
+  details = rootDocument.createElement('details');
+  details.className = 'order-confirmation__items-in-cart';
+  details.open = true;
+  const summary = rootDocument.createElement('summary');
+  summary.className = 'order-confirmation__items-in-cart-summary';
+  summary.textContent = label;
+  const body = rootDocument.createElement('div');
+  body.className = 'order-confirmation__items-in-cart-body';
+  while (list.firstChild) body.appendChild(list.firstChild);
+  details.append(summary, body);
+  list.appendChild(details);
+}
+
+const PRODUCT_LIST_ROW_SELECTOR = [
+  '.order-confirmation .dropin-cart-item',
+  '.order-order-product-list-content .dropin-cart-item',
+  '.commerce-order-product-list .dropin-cart-item',
+].join(', ');
+
+/**
+ * Mini-cart facts on success OrderProductList rows. Snapshot from the last
+ * live cart wins; Magento/Adobe selectedOptions fill a refresh with no cart.
+ *
+ * @param {Document|null|undefined} rootDocument
+ * @param {{
+ *   items?: Array<Record<string, any>>|null,
+ *   snapshot?: Map<string, import('../contract.js').CartSubscriptionDetails>|null,
+ *   ensureStyles?: () => void,
+ * }} [options]
+ */
+export function paintOrderConfirmationSubscriptionRows(rootDocument, options = {}) {
+  if (!rootDocument?.querySelectorAll) return;
+
+  const rows = [...rootDocument.querySelectorAll(PRODUCT_LIST_ROW_SELECTOR)];
+  if (!rows.length) return;
+
+  const jobs = detailsForProductRows(
+    options.items,
+    options.snapshot,
+    rows.map((row) => ({ sku: skuFromProductRow(row) })),
+  );
+
+  rows.forEach((row, index) => {
+    const details = jobs[index];
+    if (details?.purchaseType === 'subscription') {
+      paintSubscriptionRowDetails(row, details, 'mini', {
+        ensureStyles: options.ensureStyles,
+        layout: 'order',
+      });
+    } else {
+      removeSubscriptionRowHost(row);
+    }
+  });
+
+  wrapOrderConfirmationItemsInCart(rootDocument, options.items);
+}
+
 export function createCheckoutSuccessRuntime({
   events,
   fetchProfiles = defaultFetchProfiles,
@@ -292,6 +374,10 @@ export function createCheckoutSuccessRuntime({
   let installed = false;
   let disposed = false;
   let cartHadSubscription = false;
+  /** @type {Map<string, import('../contract.js').CartSubscriptionDetails>} */
+  let detailsBySku = new Map();
+  /** @type {Record<string, any>|null} */
+  let lastOrderData = null;
   let runId = 0;
   let fetchedKey = '';
   let latestData = null;
@@ -309,7 +395,9 @@ export function createCheckoutSuccessRuntime({
 
   const paint = () => {
     if (disposed || painting || !rootDocument) return;
-    if (!findMountTarget(rootDocument)) return;
+    const canMountProfile = Boolean(findMountTarget(rootDocument));
+    const hasProductRows = Boolean(rootDocument.querySelector?.(PRODUCT_LIST_ROW_SELECTOR));
+    if (!canMountProfile && !hasProductRows) return;
     let markup = '';
     if (latestData?.profiles?.length) {
       markup = buildCheckoutSuccessMarkup(latestData, {
@@ -321,8 +409,15 @@ export function createCheckoutSuccessRuntime({
     }
     painting = true;
     try {
-      if (markup) ensureStyles();
-      mountBlock(rootDocument, markup);
+      if (markup || detailsBySku.size || orderHasSubscriptionMarker(lastOrderData)) {
+        ensureStyles();
+      }
+      if (canMountProfile) mountBlock(rootDocument, markup);
+      paintOrderConfirmationSubscriptionRows(rootDocument, {
+        items: lastOrderData?.items,
+        snapshot: detailsBySku,
+        ensureStyles,
+      });
     } finally {
       // Drain mutation records caused by our own DOM insert so the observer
       // cannot re-enter paint() in a microtask loop.
@@ -334,6 +429,7 @@ export function createCheckoutSuccessRuntime({
   const rememberCart = (cartData) => {
     const cart = cartData || getCartData();
     if (!cart || typeof cart !== 'object') return;
+    detailsBySku = rememberSubscriptionSnapshot(detailsBySku, cart);
     if (cartHasSubscriptionMarker(cart)) {
       cartHadSubscription = true;
     } else if (Array.isArray(cart.items) && cart.items.length > 0) {
@@ -388,6 +484,8 @@ export function createCheckoutSuccessRuntime({
 
   const onOrderPlaced = (orderData) => {
     if (disposed) return;
+    lastOrderData = orderData && typeof orderData === 'object' ? orderData : lastOrderData;
+    paint();
     const lookup = extractOrderLookup(orderData);
     const hadSub = cartHadSubscription
       || cartHasSubscriptionMarker(getCartData())
@@ -402,7 +500,10 @@ export function createCheckoutSuccessRuntime({
   };
 
   const onOrderData = (orderData) => {
-    if (disposed || !findMountTarget(rootDocument)) return;
+    if (disposed) return;
+    lastOrderData = orderData && typeof orderData === 'object' ? orderData : lastOrderData;
+    if (!findMountTarget(rootDocument)) return;
+    paint();
     const search = typeof window !== 'undefined' ? window.location.search : '';
     const lookup = extractOrderLookup(orderData, search);
     if (!lookup || lookupKey(lookup) === fetchedKey) return;
@@ -431,7 +532,8 @@ export function createCheckoutSuccessRuntime({
       if (rootDocument?.body && typeof MutationObserver === 'function') {
         observer = new MutationObserver(() => {
           if (disposed) return;
-          if (latestData?.profiles?.length || showLoading) {
+          if (latestData?.profiles?.length || showLoading || detailsBySku.size
+            || orderHasSubscriptionMarker(lastOrderData)) {
             paint();
           } else if (!fetchedKey && findMountTarget(rootDocument)) {
             const lastOrder = events?.lastPayload?.('order/data');
@@ -459,8 +561,9 @@ export function createCheckoutSuccessRuntime({
       subs.length = 0;
       observer?.disconnect();
       observer = null;
-      rootDocument?.querySelectorAll(`.${CHECKOUT_SUCCESS_BLOCK_CLASS}`)
-        .forEach((node) => node.remove());
+      rootDocument?.querySelectorAll(
+        `.${CHECKOUT_SUCCESS_BLOCK_CLASS}, .order-confirmation .${RUNTIME_ATTRS_CLASS}`,
+      ).forEach((node) => node.remove());
     },
   };
 }
