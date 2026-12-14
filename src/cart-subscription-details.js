@@ -5,14 +5,19 @@ import {
 } from './adapters/quote-subscription-markers.js';
 import { fetchSubscriptionOptionList } from './adapters/storefront-options-list.js';
 import { isPlaceholderPlanLabel } from './adapters/storefront-cart-items-mapper.js';
-import { formatBillingCycle, formatMoney } from './format.js';
+import {
+  clearCartSubscriptionDetails,
+  renderCartSubscriptionDetails,
+} from './cart-subscription-details-markup.js';
+import { getSubscriptionStartDateFromCartItem } from './cart-line-custom-attributes.js';
 import { isCatalogDrift } from './plan-price.js';
 import {
   getSelectionForCartItem,
   pruneSelectionsToCartItems,
   saveSelectionForUid,
 } from './selection-store.js';
-import { getSubscriptionStartDateFromCartItem } from './cart-line-custom-attributes.js';
+
+export { clearCartSubscriptionDetails, renderCartSubscriptionDetails };
 
 /**
  * @typedef {import('./contract.js').CartSubscriptionDetails} CartSubscriptionDetails
@@ -20,53 +25,6 @@ import { getSubscriptionStartDateFromCartItem } from './cart-line-custom-attribu
 
 /** @type {Promise<Map<string, CartSubscriptionDetails>>|null} */
 let syncInflight = null;
-
-/**
- * Renders subscription details for a cart item.
- * @param {HTMLElement} root
- * @param {CartSubscriptionDetails|null|undefined} details
- */
-export function renderCartSubscriptionDetails(root, details, options = {}) {
-  if (!root) return;
-
-  const variant = options.variant === 'mini' ? 'mini' : 'cart';
-  root.className = variant === 'mini'
-    ? 'cart-subscription-details cart-subscription-details--compact'
-    : 'cart-subscription-details';
-
-  if (!details || details.purchaseType !== 'subscription') {
-    clearCartSubscriptionDetails(root);
-    return;
-  }
-
-  const facts = renderSubscriptionFacts(details, { includePlan: variant === 'mini' });
-  root.hidden = false;
-  root.innerHTML = variant === 'mini'
-    ? `
-      <div class="cart-subscription-details__content">
-        <span class="cart-subscription-details__badge">Subscription</span>
-        <details class="cart-subscription-details__disclosure">
-          <summary class="cart-subscription-details__summary">See Details</summary>
-          ${facts}
-        </details>
-      </div>
-    `
-    : `
-      <div class="cart-subscription-details__content">
-        ${facts}
-      </div>
-    `;
-}
-
-/**
- * @param {HTMLElement} root
- */
-export function clearCartSubscriptionDetails(root) {
-  if (!root) return;
-  root.className = 'cart-subscription-details';
-  root.hidden = true;
-  root.innerHTML = '';
-}
 
 /**
  * Optimistic paint from the in-memory add cache (same document only).
@@ -287,75 +245,4 @@ async function resolveCommerceCartId() {
   } catch {
     return null;
   }
-}
-
-/**
- * @param {CartSubscriptionDetails} details
- * @param {{ includePlan?: boolean }} [options]
- * @returns {string}
- */
-function renderSubscriptionFacts(details, options = {}) {
-  const cycle = formatBillingCycle(details.period);
-  const amount = details.price ? formatMoney(details.price) : '';
-  const payment = amount && cycle ? `${amount} / ${cycle}` : amount;
-  const startLabel = formatStartDate(details.startDate);
-  const planLabel = options.includePlan && !isPlaceholderPlanLabel(details.planLabel)
-    ? details.planLabel
-    : '';
-  const endsLabel = details.endsLabel || 'Cancel Anytime';
-
-  return `
-    <dl class="cart-subscription-details__list">
-      ${planLabel ? `
-        <div class="cart-subscription-details__row">
-          <dt class="cart-subscription-details__label">Subscription Plan</dt>
-          <dd class="cart-subscription-details__value">${escapeHtml(planLabel)}</dd>
-        </div>
-      ` : ''}
-      ${payment ? `
-        <div class="cart-subscription-details__row">
-          <dt class="cart-subscription-details__label">Regular Payments</dt>
-          <dd class="cart-subscription-details__value">
-            <span>${escapeHtml(payment)}</span>
-            ${startLabel ? `<span class="cart-subscription-details__note">starting ${escapeHtml(startLabel)}</span>` : ''}
-          </dd>
-        </div>
-      ` : ''}
-      <div class="cart-subscription-details__row">
-        <dt class="cart-subscription-details__label">Subscription End Date</dt>
-        <dd class="cart-subscription-details__value">${escapeHtml(endsLabel)}</dd>
-      </div>
-    </dl>
-  `;
-}
-
-/**
- * @param {string|undefined} startDate
- * @returns {string}
- */
-function formatStartDate(startDate) {
-  if (!startDate) return '';
-  // Quote flags already localize dates ("9/15/26"). Reparsing those shifts the year.
-  if (!/^\d{4}-\d{2}-\d{2}/.test(startDate)) return startDate;
-  const date = new Date(startDate);
-  if (Number.isNaN(date.getTime())) return startDate;
-
-  try {
-    return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' }).format(date);
-  } catch {
-    return startDate;
-  }
-}
-
-/**
- * @param {string} value
- * @returns {string}
- */
-function escapeHtml(value) {
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }

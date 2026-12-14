@@ -16,7 +16,6 @@ import {
 } from '../cart-add-to-nearest.js';
 import { escapeHtml } from '../helpers/dom-html.js';
 import { ensureRecurBuyStyles } from '../helpers/ensure-styles.js';
-import { renderCartSubscriptionDetails } from '../cart-subscription-details.js';
 import { hasRecurbuyLines } from '../recurbuy-line.js';
 import {
   planRowPaint,
@@ -25,12 +24,13 @@ import {
 } from '../cart-ui-scope.js';
 import { createCartNearestUi } from './cart-add-to-nearest.js';
 import { createCartDetailsStore } from './cart-details-store.js';
+import {
+  RUNTIME_ATTRS_CLASS,
+  isOrderConfirmationNode,
+  paintSubscriptionRowDetails,
+  removeSubscriptionRowHost,
+} from './subscription-row-paint.js';
 
-/**
- * @typedef {import('../cart-subscription-details.js').CartSubscriptionDetails} CartDetails
- */
-
-const RUNTIME_ATTRS_CLASS = 'recurbuy-runtime-attrs';
 const RUNTIME_SUMMARY_CLASS = 'recurbuy-order-summary-runtime';
 
 /**
@@ -74,49 +74,6 @@ function placePayNowBadge(host, box) {
  */
 function rowUid(row) {
   return rowUidFromTestId(row.getAttribute('data-testid'));
-}
-
-/**
- * @param {Element} row
- */
-function removeOwnRowHost(row) {
-  row.querySelector(`.${RUNTIME_ATTRS_CLASS}`)?.remove();
-}
-
-/**
- * @param {Element} row a row of a RecurBuy line
- * @param {CartDetails} details subscription details of that line
- * @param {'cart'|'mini'} variant
- */
-function paintRowDetails(row, details, variant) {
-  ensureRecurBuyStyles();
-  const anchor = row.querySelector('.dropin-cart-item__attributes')
-    || row.querySelector('[data-slot="ProductAttributes"]')
-    || row;
-
-  let host = row.querySelector(`.${RUNTIME_ATTRS_CLASS}`);
-  if (!(host instanceof HTMLElement)) {
-    host = document.createElement('div');
-    host.className = RUNTIME_ATTRS_CLASS;
-    anchor.appendChild(host);
-  }
-
-  const paintKey = `${variant}:${details?.planId || ''}:${details?.planLabel || ''}:${details?.price?.value ?? ''}:${details?.endsLabel || ''}`;
-  const disclosure = host.querySelector('.cart-subscription-details__disclosure');
-  const wasOpen = disclosure instanceof HTMLDetailsElement && disclosure.open;
-  if (host.getAttribute('data-rb-paint') === paintKey) {
-    return;
-  }
-
-  host.replaceChildren();
-  const detailsRoot = document.createElement('div');
-  host.appendChild(detailsRoot);
-  renderCartSubscriptionDetails(detailsRoot, details, { variant });
-  host.setAttribute('data-rb-paint', paintKey);
-  if (wasOpen) {
-    const next = host.querySelector('.cart-subscription-details__disclosure');
-    if (next instanceof HTMLDetailsElement) next.open = true;
-  }
 }
 
 /**
@@ -192,12 +149,17 @@ async function paintFromCart(cartData, session, { isActive, getCartData, nearest
   if (!isActive()) return { needsSummaryWatch: false };
 
   document.querySelectorAll('.dropin-cart-item').forEach((row) => {
+    if (isOrderConfirmationNode(row)) return;
     const uid = rowUid(row);
     const details = uid ? session.detailsByUid.get(uid) : null;
     if (planRowPaint(scope, uid, details) === 'paint') {
-      paintRowDetails(row, details, row.closest('.cart-mini-cart') ? 'mini' : 'cart');
+      paintSubscriptionRowDetails(
+        row,
+        details,
+        row.closest('.cart-mini-cart') ? 'mini' : 'cart',
+      );
     } else {
-      removeOwnRowHost(row);
+      removeSubscriptionRowHost(row);
     }
   });
 
@@ -211,7 +173,10 @@ async function paintFromCart(cartData, session, { isActive, getCartData, nearest
  */
 function clearPaintedRuntimeNodes() {
   document.querySelectorAll(`.${RUNTIME_ATTRS_CLASS}, .${RUNTIME_SUMMARY_CLASS}`)
-    .forEach((node) => node.remove());
+    .forEach((node) => {
+      if (isOrderConfirmationNode(node)) return;
+      node.remove();
+    });
   removeCheckoutSummaryPaint();
 }
 
@@ -257,7 +222,7 @@ export function installCartUiRuntime({
     summaryObserver = null;
   };
 
-  const watchCartOrderSummary = () => {
+  function watchCartOrderSummary() {
     if (disposed) return;
     const host = findCartOrderSummaryHost();
     if (!(host instanceof HTMLElement)) {
@@ -270,9 +235,9 @@ export function installCartUiRuntime({
       run(null);
     });
     summaryObserver.observe(host, { childList: true, subtree: true });
-  };
+  }
 
-  const run = (cartData) => {
+  function run(cartData) {
     if (disposed) return;
     paintFromCart(cartData, session, {
       isActive: () => !disposed,
@@ -289,7 +254,7 @@ export function installCartUiRuntime({
     }).catch((error) => {
       console.error('RecurBuy cart UI runtime failed:', error);
     });
-  };
+  }
 
   // Drop-in re-renders after cart/data; paint again on the next frames — but
   // only for a cart that has RecurBuy lines.
