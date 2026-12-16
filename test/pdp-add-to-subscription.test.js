@@ -10,6 +10,7 @@ import {
   buildProfilePickerMarkup,
   isPdpAddToSubscriptionDisabled,
   isPdpAddToSubscriptionVisible,
+  resolveAddToSubscriptionCatalogPlanId,
   resolveAddToSubscriptionProductId,
   resolveAddToSubscriptionSuccessHtml,
   updateListFeedback,
@@ -33,6 +34,8 @@ describe('isPdpAddToSubscriptionVisible', () => {
       hasShopperToken: false,
       selectorActive: true,
       purchaseType: 'subscription',
+      catalogPlanId: '2',
+      hasMatchingSubscriptions: true,
     }), false);
   });
 
@@ -41,6 +44,8 @@ describe('isPdpAddToSubscriptionVisible', () => {
       hasShopperToken: true,
       selectorActive: true,
       purchaseType: 'one_time',
+      catalogPlanId: '2',
+      hasMatchingSubscriptions: true,
     }), false);
   });
 
@@ -49,15 +54,56 @@ describe('isPdpAddToSubscriptionVisible', () => {
       hasShopperToken: true,
       selectorActive: false,
       purchaseType: 'subscription',
+      catalogPlanId: '2',
+      hasMatchingSubscriptions: true,
     }), false);
   });
 
-  it('shows for a logged-in shopper with an active subscription selection', () => {
+  it('hides when the shopper has no profile on the selected plan', () => {
     assert.equal(isPdpAddToSubscriptionVisible({
       hasShopperToken: true,
       selectorActive: true,
       purchaseType: 'subscription',
+      catalogPlanId: '2',
+      hasMatchingSubscriptions: false,
+    }), false);
+  });
+
+  it('hides until Magento plan_id is known', () => {
+    assert.equal(isPdpAddToSubscriptionVisible({
+      hasShopperToken: true,
+      selectorActive: true,
+      purchaseType: 'subscription',
+      hasMatchingSubscriptions: true,
+    }), false);
+  });
+
+  it('shows for a logged-in shopper with a matching profile on the selected plan', () => {
+    assert.equal(isPdpAddToSubscriptionVisible({
+      hasShopperToken: true,
+      selectorActive: true,
+      purchaseType: 'subscription',
+      catalogPlanId: '2',
+      hasMatchingSubscriptions: true,
     }), true);
+  });
+});
+
+describe('resolveAddToSubscriptionCatalogPlanId', () => {
+  it('uses Magento plan_id from the selected plan, not option_id', () => {
+    assert.equal(resolveAddToSubscriptionCatalogPlanId({
+      purchaseType: 'subscription',
+      planId: '5',
+      selectedPlan: { id: '5', catalogPlanId: '2', label: 'Weekly' },
+    }), '2');
+  });
+
+  it('returns null when catalogPlanId is missing so option_id is not posted as plan_id', () => {
+    assert.equal(resolveAddToSubscriptionCatalogPlanId({
+      purchaseType: 'subscription',
+      planId: '5',
+      selectedPlan: { id: '5', label: 'Weekly' },
+    }), null);
   });
 });
 
@@ -142,6 +188,17 @@ describe('buildAddToSubscriptionBuyRequest', () => {
     });
     assert.equal('customer_id' in body, false);
     assert.equal('store_id' in body, false);
+  });
+
+  it('sends Magento plan_id separately from subscription option_id', () => {
+    const body = buildAddToSubscriptionBuyRequest({
+      productId: 42,
+      planId: '2',
+      subscriptionOptionId: '5',
+      profileId: 59,
+    });
+    assert.equal(body.plan_id, 2);
+    assert.equal(body.aw_sarp2_subscription_type, 5);
   });
 
   it('maps AccS bundle option UIDs to Magento bundle_option', () => {

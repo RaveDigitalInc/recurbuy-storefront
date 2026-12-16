@@ -249,6 +249,9 @@ describe('createCheckoutSuccessRuntime', () => {
       ],
     };
     assert.equal(orderHasSubscriptionMarker(orderData), true);
+    assert.equal(orderHasSubscriptionMarker({
+      items: [{ configurableOptions: { Subscription: 'Monthly [#4]' } }],
+    }), true);
     events.emit('order/placed', orderData);
 
     await new Promise((resolve) => { setTimeout(resolve, 30); });

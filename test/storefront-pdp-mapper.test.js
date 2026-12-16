@@ -28,6 +28,10 @@ describe('mapStorefrontPayloadToEligibility allowOneTime', () => {
     assert.equal(result.eligible, true);
     assert.equal(result.allowOneTime, false);
     assert.equal(result.defaultPurchaseType, 'subscription');
+    assert.equal(result.plans[0].id, '10');
+    assert.equal(result.plans[0].catalogPlanId, '3');
+    assert.equal(result.plans[1].id, '11');
+    assert.equal(result.plans[1].catalogPlanId, '2');
   });
 
   it('disables one-time purchase when option 0 is absent even without isFirstOptionNoPlan', () => {

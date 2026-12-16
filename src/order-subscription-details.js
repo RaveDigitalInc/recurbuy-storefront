@@ -19,11 +19,49 @@ function asTrimmedString(value) {
 }
 
 /**
- * @param {Record<string, any>|null|undefined} item
+ * @param {unknown} raw
+ * @returns {string}
+ */
+function asOptionValue(raw) {
+  if (typeof raw === 'string' || typeof raw === 'number') return String(raw).trim();
+  if (raw && typeof raw === 'object') {
+    return asTrimmedString(raw.value ?? raw.valueLabel ?? raw.print_value);
+  }
+  return '';
+}
+
+/**
+ * Adobe order drop-in may keep Magento options as selectedOptions, a
+ * configurableOptions record (`{ Subscription: 'Monthly [#4]' }`), or
+ * optionLabel/valueLabel pairs.
+ *
+ * @param {unknown} source
  * @returns {Array<Record<string, any>>}
  */
+function flattenOptionSource(source) {
+  if (!source) return [];
+  if (Array.isArray(source)) {
+    return source.flatMap((entry) => flattenOptionSource(entry));
+  }
+  if (typeof source !== 'object') return [];
+  if (
+    source.label != null
+    || source.title != null
+    || source.optionLabel != null
+    || source.value != null
+    || source.valueLabel != null
+  ) {
+    return [source];
+  }
+  return Object.entries(source).map(([label, value]) => ({ label, value }));
+}
+
 export function itemOptionEntries(item) {
   if (!item || typeof item !== 'object') return [];
+  const rawProductOptions = item.productOptions || item.product_options;
+  const productOptions = rawProductOptions && typeof rawProductOptions === 'object'
+    ? rawProductOptions
+    : {};
   return [
     item.selectedOptions,
     item.selected_options,
@@ -31,7 +69,13 @@ export function itemOptionEntries(item) {
     item.entered_options,
     item.customizableOptions,
     item.customizable_options,
-  ].flatMap((list) => (Array.isArray(list) ? list : []));
+    item.configurableOptions,
+    item.configurable_options,
+    item.additionalOptions,
+    item.additional_options,
+    productOptions.options,
+    productOptions.additional_options,
+  ].flatMap((list) => flattenOptionSource(list));
 }
 
 /**
@@ -49,8 +93,8 @@ export function itemOptionsHaveSubscriptionMarker(options) {
  */
 export function parseSubscriptionOptionValue(opt) {
   if (!opt || typeof opt !== 'object') return null;
-  const label = asTrimmedString(opt.label ?? opt.title).toLowerCase();
-  const value = asTrimmedString(opt.value);
+  const label = asTrimmedString(opt.label ?? opt.title ?? opt.optionLabel).toLowerCase();
+  const value = asOptionValue(opt.value ?? opt.valueLabel);
   if (!value || value.toLowerCase() === 'one-time') return null;
 
   const marked = value.match(SUBSCRIPTION_OPTION_VALUE_RE);
@@ -257,6 +301,78 @@ export function skuFromProductRow(row) {
 }
 
 /**
+ * Magento sales-item option copy: "Subscription: Monthly [#4]".
+ *
+ * @param {import('./contract.js').CartSubscriptionDetails|null|undefined} details
+ * @returns {string}
+ */
+export function formatOrderSubscriptionOptionLabel(details) {
+  if (!details || details.purchaseType !== 'subscription') return '';
+  const planLabel = asTrimmedString(details.planLabel);
+  const planId = asTrimmedString(details.planId);
+  const showLabel = planLabel && !isPlaceholderPlanLabel(planLabel);
+  if (showLabel && planId) return `Subscription: ${planLabel} [#${planId}]`;
+  if (showLabel) return `Subscription: ${planLabel}`;
+  if (planId) return `Subscription: [#${planId}]`;
+  return 'Subscription';
+}
+
+/**
+ * @param {unknown} text
+ * @returns {import('./contract.js').CartSubscriptionDetails|null}
+ */
+export function detailsFromSubscriptionOptionText(text) {
+  const normalized = asTrimmedString(text).replace(/\s+/g, ' ');
+  const match = normalized.match(/subscription\s*:\s*(.+)/i);
+  if (!match) return null;
+  return detailsFromOrderItem({
+    selectedOptions: [{ label: 'Subscription', value: match[1].trim() }],
+  });
+}
+
+/**
+ * @param {Element|null|undefined} row
+ * @returns {import('./contract.js').CartSubscriptionDetails|null}
+ */
+export function detailsFromProductRow(row) {
+  if (!row?.querySelectorAll) return null;
+  const nodes = row.querySelectorAll(
+    'li, .dropin-cart-item__attributes, [data-slot="ProductAttributes"]',
+  );
+  for (let i = 0; i < nodes.length; i += 1) {
+    const parsed = detailsFromSubscriptionOptionText(nodes[i].textContent);
+    if (parsed) return parsed;
+  }
+  return detailsFromSubscriptionOptionText(row.textContent);
+}
+
+/**
+ * Same SKU can be one-time and subscription. Index-align with OrderProductList.
+ * Snapshot fills items that omitted options, unless a sibling SKU already
+ * carries its own Magento/Adobe subscription option.
+ *
+ * @param {Record<string, any>} item
+ * @param {number} index
+ * @param {Array<Record<string, any>>} list
+ * @param {Map<string, import('./contract.js').CartSubscriptionDetails>|null|undefined} snapshot
+ * @returns {import('./contract.js').CartSubscriptionDetails|null}
+ */
+function detailsForIndexedItem(item, index, list, snapshot) {
+  const own = detailsFromOrderItem(item);
+  if (own) return detailsForOrderItem(item, snapshot);
+  const sku = lineSku(item).toLowerCase();
+  if (sku) {
+    const siblingOwnsOption = list.some((entry, other) => (
+      other !== index
+      && lineSku(entry).toLowerCase() === sku
+      && Boolean(detailsFromOrderItem(entry))
+    ));
+    if (siblingOwnsOption) return null;
+  }
+  return detailsForOrderItem(item, snapshot);
+}
+
+/**
  * @param {Array<Record<string, any>>|null|undefined} items
  * @param {Map<string, import('./contract.js').CartSubscriptionDetails>|null|undefined} snapshot
  * @param {Array<{ sku?: string }>} rows
@@ -265,19 +381,36 @@ export function skuFromProductRow(row) {
 export function detailsForProductRows(items, snapshot, rows) {
   const list = Array.isArray(items) ? items : [];
   const rowList = Array.isArray(rows) ? rows : [];
+  const used = new Set();
   const subItems = list.filter((item) => detailsForOrderItem(item, snapshot));
 
   return rowList.map((row, index) => {
+    if (list.length === rowList.length) {
+      return detailsForIndexedItem(list[index], index, list, snapshot);
+    }
+
     const sku = asTrimmedString(row?.sku);
     if (sku) {
       const wanted = sku.toLowerCase();
-      const item = list.find((entry) => lineSku(entry).toLowerCase() === wanted);
-      if (item) return detailsForOrderItem(item, snapshot);
+      let anyIdx = -1;
+      let subIdx = -1;
+      for (let i = 0; i < list.length; i += 1) {
+        if (!used.has(i) && lineSku(list[i]).toLowerCase() === wanted) {
+          if (anyIdx < 0) anyIdx = i;
+          if (subIdx < 0 && detailsFromOrderItem(list[i])) {
+            subIdx = i;
+            break;
+          }
+        }
+      }
+      const chosen = subIdx >= 0 ? subIdx : anyIdx;
+      if (chosen >= 0) {
+        used.add(chosen);
+        return detailsForIndexedItem(list[chosen], chosen, list, snapshot);
+      }
       return snapshotGet(snapshot, sku);
     }
-    if (list.length === rowList.length) {
-      return detailsForOrderItem(list[index], snapshot);
-    }
+
     if (rowList.length === 1 && subItems.length === 1) {
       return detailsForOrderItem(subItems[0], snapshot);
     }

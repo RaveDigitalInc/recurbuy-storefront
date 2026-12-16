@@ -30,7 +30,8 @@
 
 /**
  * @typedef {Object} SubscriptionPlan
- * @property {string} id
+ * @property {string} id Magento subscription option_id
+ * @property {string} [catalogPlanId] Magento aw_sarp2_plan.plan_id
  * @property {string} label
  * @property {SubscriptionPeriod} period
  * @property {SubscriptionDiscount} [discount]
