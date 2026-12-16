@@ -1,5 +1,5 @@
 import { parseSubscriptionPeriod } from '../format.js';
-import { resolvePlanLabel } from './storefront-pdp-plan-labels.js';
+import { resolvePlanCatalogId, resolvePlanLabel } from './storefront-pdp-plan-labels.js';
 
 /**
  * @param {any} priceVal
@@ -203,9 +203,16 @@ export function mapStorefrontPayloadToEligibility(payload, sku, pdpProduct, opti
     );
     // Prefer raw detailsNode so nested override=No child buckets still resolve.
     const facts = mapDetailFacts(detailsNode, selectedChildId);
+    const catalogPlanId = resolvePlanCatalogId(
+      planOptions,
+      key,
+      selectedChildId,
+      parentProductId,
+    );
 
     return {
       id: String(key),
+      ...(catalogPlanId ? { catalogPlanId } : {}),
       label,
       period,
       prices: {

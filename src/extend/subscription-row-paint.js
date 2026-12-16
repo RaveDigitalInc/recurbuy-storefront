@@ -88,17 +88,68 @@ export function removeSubscriptionRowHost(row) {
  *
  * @param {Element} row
  */
+const SUBSCRIPTION_OPTION_COPY_RE = /^subscription\s*:/i;
+
 function tidyOrderSubscriptionRow(row) {
-  row.querySelectorAll('li').forEach((item) => {
-    const text = (item.textContent || '').replace(/\s+/g, ' ').trim();
-    if (/^subscription\s*:/i.test(text)) item.hidden = true;
+  hideMagentoSubscriptionOption(row);
+  tidyOrderItemPrices(row, { keepLastOnly: true });
+}
+
+/**
+ * Magento prints the cart-merge option ("Subscription: Monthly [#4]").
+ * Order rows already show the Subscription badge. Hide that copy only.
+ *
+ * @param {Element} row
+ */
+function hideMagentoSubscriptionOption(row) {
+  const host = row.querySelector(`.${RUNTIME_ATTRS_CLASS}`);
+  row.querySelectorAll('li, p, span, div').forEach((node) => {
+    if (!(node instanceof HTMLElement)) return;
+    if (host && (node === host || host.contains(node) || node.contains(host))) return;
+    const text = (node.textContent || '').replace(/\s+/g, ' ').trim();
+    if (text.length > 80 || !SUBSCRIPTION_OPTION_COPY_RE.test(text)) return;
+    node.hidden = true;
+    node.setAttribute('data-rb-hide-option', '');
   });
-  const prices = [...row.querySelectorAll('.dropin-price')];
-  if (prices.length > 1) {
-    prices.slice(0, -1).forEach((node) => { node.hidden = true; });
-  }
+}
+
+/**
+ * @param {Element} node
+ * @returns {string}
+ */
+function priceAmount(node) {
+  return (node.textContent || '').replace(/[^\d.]/g, '');
+}
+
+/**
+ * Adobe CartItem paints regular + special even when amounts match ($100 $100).
+ * Hide the extra only when it is the same amount. A real discount keeps the strike.
+ * Subscription rows keep the charged price only.
+ *
+ * @param {Element} row
+ * @param {{ keepLastOnly?: boolean }} [options]
+ */
+export function tidyOrderItemPrices(row, options = {}) {
+  const prices = [...(row?.querySelectorAll?.('.dropin-price') || [])]
+    .filter((node) => node instanceof HTMLElement);
+  prices.forEach((node) => {
+    node.hidden = false;
+    node.removeAttribute('data-rb-hide-price');
+  });
+  if (prices.length < 2) return;
+  const lastAmount = priceAmount(prices[prices.length - 1]);
+  prices.slice(0, -1).forEach((node) => {
+    const current = priceAmount(node);
+    const sameAmount = !current || current === lastAmount;
+    if (options.keepLastOnly || sameAmount) {
+      node.hidden = true;
+      node.setAttribute('data-rb-hide-price', '');
+    }
+  });
 }
 
 export function isOrderConfirmationNode(node) {
-  return Boolean(node?.closest?.('.order-confirmation, .order-order-product-list-content'));
+  return Boolean(node?.closest?.(
+    '.order-confirmation, .order-order-product-list-content, .commerce-order-product-list',
+  ));
 }

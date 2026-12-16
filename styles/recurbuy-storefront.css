@@ -737,6 +737,11 @@
   text-decoration: none;
 }
 
+:is(.order-confirmation, .commerce-order-product-list) [data-rb-hide-price],
+:is(.order-confirmation, .commerce-order-product-list) [data-rb-hide-option] {
+  display: none !important;
+}
+
 :is(.order-confirmation, .commerce-order-product-list) .dropin-cart-item__sku {
   display: none;
 }

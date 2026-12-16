@@ -39,6 +39,40 @@ function resolvePlanTitle(planOptions, optionKey, selectedChildId, parentProduct
 }
 
 /**
+ * Magento {@code aw_sarp2_plan.plan_id} from {@code planOptions} (not option_id).
+ *
+ * @param {Record<string, unknown>|undefined} planOptions
+ * @param {string} optionKey
+ * @param {string|undefined} [selectedChildId]
+ * @param {string|undefined} [parentProductId]
+ * @returns {string|null}
+ */
+export function resolvePlanCatalogId(planOptions, optionKey, selectedChildId, parentProductId) {
+  if (!planOptions || typeof planOptions !== 'object') return null;
+
+  const flatId = readCatalogPlanId(planOptions[optionKey]);
+  if (flatId) return flatId;
+
+  const preferredIds = [selectedChildId, parentProductId].filter(Boolean);
+  const preferredId = preferredIds
+    .map((productId) => {
+      const bucket = planOptions[productId];
+      if (!bucket || typeof bucket !== 'object' || Array.isArray(bucket)) return null;
+      return readCatalogPlanId(/** @type {Record<string, unknown>} */ (bucket)[optionKey]);
+    })
+    .find(Boolean);
+  if (preferredId) return preferredId;
+
+  return Object.values(planOptions)
+    .map((bucket) => {
+      if (!bucket || typeof bucket !== 'object' || Array.isArray(bucket)) return null;
+      if ('title' in bucket || 'plan_id' in bucket) return null;
+      return readCatalogPlanId(/** @type {Record<string, unknown>} */ (bucket)[optionKey]);
+    })
+    .find(Boolean) || null;
+}
+
+/**
  * @param {unknown} entry
  * @returns {string|undefined}
  */
@@ -46,6 +80,16 @@ function readTitle(entry) {
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return undefined;
   const { title } = /** @type {{ title?: unknown }} */ (entry);
   return typeof title === 'string' && title.trim() ? title.trim() : undefined;
+}
+
+/**
+ * @param {unknown} entry
+ * @returns {string|null}
+ */
+function readCatalogPlanId(entry) {
+  if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return null;
+  const n = Number(/** @type {{ plan_id?: unknown }} */ (entry).plan_id);
+  return Number.isInteger(n) && n > 0 ? String(n) : null;
 }
 
 /**

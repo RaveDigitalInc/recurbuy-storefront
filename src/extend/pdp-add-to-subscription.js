@@ -20,6 +20,7 @@ import {
   buildProfilePickerMarkup,
   isPdpAddToSubscriptionDisabled,
   isPdpAddToSubscriptionVisible,
+  resolveAddToSubscriptionCatalogPlanId,
   resolveAddToSubscriptionProductId,
   resolveAddToSubscriptionSuccessHtml,
   updateListFeedback,
@@ -58,6 +59,10 @@ export function attachPdpAddToSubscription(options) {
   let button = null;
   /** @type {MutationObserver|null} */
   let hostObserver = null;
+  /** @type {Map<string, ReturnType<typeof updateListFeedback>>} */
+  const listCache = new Map();
+  /** @type {Set<string>} */
+  const listInFlight = new Set();
 
   const catalogProduct = () => (
     getProductData?.()
@@ -78,13 +83,50 @@ export function attachPdpAddToSubscription(options) {
     hostObserver.observe(block, { childList: true, subtree: true });
   }
 
+  function unmount() {
+    stopHostWatch();
+    host?.remove();
+    host = null;
+    button = null;
+  }
+
+  /**
+   * @param {string} catalogPlanId
+   */
+  function prefetchUpdateList(catalogPlanId) {
+    if (listCache.has(catalogPlanId) || listInFlight.has(catalogPlanId)) return;
+    listInFlight.add(catalogPlanId);
+    fetchSubscriptionUpdateList(catalogPlanId)
+      .then((list) => {
+        if (destroyed) return;
+        listCache.set(catalogPlanId, updateListFeedback(list));
+      })
+      .finally(() => {
+        listInFlight.delete(catalogPlanId);
+        if (!destroyed) sync();
+      });
+  }
+
   function sync() {
     if (destroyed) return;
     const selection = getSelection() || {};
+    const catalogPlanId = resolveAddToSubscriptionCatalogPlanId(selection);
+    const loggedIn = Boolean(getShopperAuthToken());
+    if (
+      loggedIn
+      && isActive()
+      && selection.purchaseType === 'subscription'
+      && catalogPlanId
+    ) {
+      prefetchUpdateList(catalogPlanId);
+    }
+    const cached = catalogPlanId ? listCache.get(catalogPlanId) : null;
     const visible = isPdpAddToSubscriptionVisible({
-      hasShopperToken: Boolean(getShopperAuthToken()),
+      hasShopperToken: loggedIn,
       selectorActive: isActive(),
       purchaseType: selection.purchaseType,
+      catalogPlanId,
+      hasMatchingSubscriptions: cached?.kind === 'list',
     });
     const disabled = isPdpAddToSubscriptionDisabled({
       selectionValid: isSelectionValid(),
@@ -92,10 +134,7 @@ export function attachPdpAddToSubscription(options) {
     });
 
     if (!visible) {
-      stopHostWatch();
-      host?.remove();
-      host = null;
-      button = null;
+      unmount();
       return;
     }
 
@@ -116,17 +155,22 @@ export function attachPdpAddToSubscription(options) {
   async function onClick() {
     if (!button || button.disabled) return;
     const selection = getSelection() || {};
-    const planId = selection.planId || selection.subscriptionOptionId;
-    if (!planId) return;
+    const catalogPlanId = resolveAddToSubscriptionCatalogPlanId(selection);
+    const optionId = selection.planId || selection.subscriptionOptionId;
+    if (!catalogPlanId || !optionId) return;
 
     button.disabled = true;
     button.setAttribute('aria-busy', 'true');
     try {
-      const list = await fetchSubscriptionUpdateList(planId);
-      if (destroyed) return;
-      const feedback = updateListFeedback(list);
+      let feedback = listCache.get(catalogPlanId);
+      if (!feedback) {
+        const list = await fetchSubscriptionUpdateList(catalogPlanId);
+        if (destroyed) return;
+        feedback = updateListFeedback(list);
+        listCache.set(catalogPlanId, feedback);
+      }
       if (feedback.kind === 'empty') {
-        showPdpError(block, feedback.message);
+        sync();
         return;
       }
       const profileId = await pickSubscriptionProfile(block, feedback.subscriptions);
@@ -141,7 +185,8 @@ export function attachPdpAddToSubscription(options) {
       const result = await addProductToSubscription(buildAddToSubscriptionBuyRequest({
         productId,
         qty: values.quantity,
-        planId,
+        planId: catalogPlanId,
+        subscriptionOptionId: optionId,
         profileId,
         values,
       }));
@@ -176,6 +221,8 @@ export function attachPdpAddToSubscription(options) {
       host?.remove();
       host = null;
       button = null;
+      listCache.clear();
+      listInFlight.clear();
     },
   };
 }

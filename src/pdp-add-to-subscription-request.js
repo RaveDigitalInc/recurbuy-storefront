@@ -25,19 +25,36 @@ export {
 const PROMPT_CLASS = 'recurbuy-user-prompt';
 
 /**
- * Magento PDP: logged-in shopper, selector ready, subscription (not one-time).
+ * Magento PDP: logged-in shopper, selector ready, subscription plan that already
+ * has a matching profile. No button when update-list is empty (SARP parity).
  *
  * @param {{
  *   hasShopperToken?: boolean,
  *   selectorActive?: boolean,
  *   purchaseType?: string,
+ *   catalogPlanId?: string|number|null,
+ *   hasMatchingSubscriptions?: boolean,
  * }} state
  * @returns {boolean}
  */
 export function isPdpAddToSubscriptionVisible(state = {}) {
   return Boolean(state.hasShopperToken)
     && state.selectorActive === true
-    && state.purchaseType === 'subscription';
+    && state.purchaseType === 'subscription'
+    && Boolean(state.catalogPlanId)
+    && state.hasMatchingSubscriptions === true;
+}
+
+/**
+ * Magento plan entity id for update-list / buyRequest {@code plan_id}.
+ * PDP {@code selection.planId} is Magento option_id — do not send it here.
+ *
+ * @param {import('./contract.js').SubscriptionSelection|null|undefined} selection
+ * @returns {string|null}
+ */
+export function resolveAddToSubscriptionCatalogPlanId(selection) {
+  const n = Number(selection?.selectedPlan?.catalogPlanId);
+  return Number.isInteger(n) && n > 0 ? String(n) : null;
 }
 
 /**
@@ -80,6 +97,7 @@ export function updateListFeedback(result) {
  *   productId?: number|string|null,
  *   qty?: number|string|null,
  *   planId?: number|string|null,
+ *   subscriptionOptionId?: number|string|null,
  *   profileId: number|string,
  *   values?: Record<string, unknown>|null,
  * }} input
@@ -87,12 +105,16 @@ export function updateListFeedback(result) {
  */
 export function buildAddToSubscriptionBuyRequest(input) {
   const qty = Number(input.qty);
+  const planId = toNumericId(input.planId);
+  const optionId = input.subscriptionOptionId != null && input.subscriptionOptionId !== ''
+    ? toNumericId(input.subscriptionOptionId)
+    : planId;
   const body = {
     product: toNumericId(input.productId),
     qty: Number.isFinite(qty) && qty > 0 ? qty : 1,
-    plan_id: toNumericId(input.planId),
+    plan_id: planId,
     profile_id: toNumericId(input.profileId),
-    aw_sarp2_subscription_type: toNumericId(input.planId),
+    aw_sarp2_subscription_type: optionId,
     ...accsValuesToMagentoBuyRequest(input.values),
   };
   delete body.customer_id;

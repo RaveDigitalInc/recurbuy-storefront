@@ -14,6 +14,7 @@ import { escapeHtml } from '../helpers/dom-html.js';
 import { ensureRecurBuyStyles } from '../helpers/ensure-styles.js';
 import {
   detailsForProductRows,
+  detailsFromProductRow,
   itemOptionEntries,
   itemOptionsHaveSubscriptionMarker,
   rememberSubscriptionSnapshot,
@@ -24,6 +25,7 @@ import {
   RUNTIME_ATTRS_CLASS,
   paintSubscriptionRowDetails,
   removeSubscriptionRowHost,
+  tidyOrderItemPrices,
 } from './subscription-row-paint.js';
 
 export const CHECKOUT_SUCCESS_BLOCK_CLASS = 'recurbuy-checkout-success';
@@ -346,7 +348,7 @@ export function paintOrderConfirmationSubscriptionRows(rootDocument, options = {
   );
 
   rows.forEach((row, index) => {
-    const details = jobs[index];
+    const details = jobs[index] || detailsFromProductRow(row);
     if (details?.purchaseType === 'subscription') {
       paintSubscriptionRowDetails(row, details, 'mini', {
         ensureStyles: options.ensureStyles,
@@ -354,6 +356,7 @@ export function paintOrderConfirmationSubscriptionRows(rootDocument, options = {
       });
     } else {
       removeSubscriptionRowHost(row);
+      tidyOrderItemPrices(row);
     }
   });
 
@@ -502,8 +505,8 @@ export function createCheckoutSuccessRuntime({
   const onOrderData = (orderData) => {
     if (disposed) return;
     lastOrderData = orderData && typeof orderData === 'object' ? orderData : lastOrderData;
-    if (!findMountTarget(rootDocument)) return;
     paint();
+    if (!findMountTarget(rootDocument)) return;
     const search = typeof window !== 'undefined' ? window.location.search : '';
     const lookup = extractOrderLookup(orderData, search);
     if (!lookup || lookupKey(lookup) === fetchedKey) return;
@@ -533,6 +536,7 @@ export function createCheckoutSuccessRuntime({
         observer = new MutationObserver(() => {
           if (disposed) return;
           if (latestData?.profiles?.length || showLoading || detailsBySku.size
+            || lastOrderData
             || orderHasSubscriptionMarker(lastOrderData)) {
             paint();
           } else if (!fetchedKey && findMountTarget(rootDocument)) {
